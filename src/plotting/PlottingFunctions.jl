@@ -1,31 +1,20 @@
-
-# using Plotly
-"""
-Usage: PlotBettiCurves(Intervals::PersistenceIntervalsType,GraphDensity::Vector,maxdim)
+import PlotlyBase
 
 """
-function PlotBettiCurves(Intervals::PersistenceIntervalsType,GraphDensity::Vector,maxdim::Int=3)
-    Bettis = Intervals2Bettis(Intervals, length(GraphDensity), maxdim)
-    Curves=(VERSION < v"0.7.0") ?  Array{Any}(maxdim) :  Array{Any}(undef,maxdim);
-    
-    for d=1:maxdim
-        Curves[d]=Plotly.scatter(;x=GraphDensity, y=Bettis[d,:], mode="lines", name="beta_$d")
-    end
+    PlotBettiCurves(intervals, graph_density, maxdim)
 
-    layout = [
-      "title" => "Betti curves",
-      "xaxis" => [
-        "title" => "graph density \$\rho\$", "titlefont" => ["family" => "Courier New, monospace","size" => 18,"color" => "#7f7f7f"]
-      ],
-      "yaxis" => [
-        "title" => "y Axis",
-        "titlefont" => [
-          "family" => "Courier New, monospace",
-          "size" => 18,
-          "color" => "#7f7f7f"
-        ]
-      ]
-    ]
-
-    Plotly.plot([Curves[d] for d=1:maxdim])
+Return a PlotlyBase plot of the positive-degree Betti numbers at the filtration
+steps in `graph_density`. By default, plot the available degrees through three.
+Pass the returned figure to `display` in a notebook or save its HTML with
+`show(io, MIME"text/html"(), figure)`.
+"""
+function PlotBettiCurves(intervals::PersistenceIntervalsType, graph_density::AbstractVector{<:Real},
+                         maxdim::Int=clamp(length(intervals)-1, 0, 3))
+    maxdim >= 0 || throw(ArgumentError("maxdim must be nonnegative"))
+    bettis = Intervals2Bettis(intervals, length(graph_density), maxdim)
+    traces = [PlotlyBase.scatter(x=graph_density, y=bettis[d, :], name="beta_$d",
+                                 mode="lines+markers", line_shape="hv") for d in 1:maxdim]
+    layout = PlotlyBase.Layout(title_text="Betti curves", xaxis_title_text="Graph density",
+                               yaxis_title_text="Betti number")
+    return PlotlyBase.Plot(traces, layout)
 end

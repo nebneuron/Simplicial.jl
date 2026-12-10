@@ -40,4 +40,18 @@ The interval matrices hold Float64 values. An integer endpoint that cannot be re
 
 The positional `baseFileName` argument remains accepted for existing calls. The native backend operates in memory. The exported PHAT cell-array helpers still accept one-based input IDs. The raw pair helper returns one-based IDs by default, as the bundled May 2018 PHAT library did. Pass `indexbase=0` for the source-built PHAT convention. Native development instructions are in [native/README.md](native/README.md).
 
-`PlotBettiCurves` relies on an undeclared Plotly interface and is currently unsupported.
+`PlotBettiCurves(intervals, graph_density)` returns an interactive Plotly figure of
+the positive-degree Betti numbers. It plots the available degrees through three
+by default. Pass a third argument to select a different maximum degree. This
+example saves the curves of a Dowker filtration as HTML.
+
+```julia
+A = [1 3 1; 1 1 3; 3 1 1]
+intervals, graph_density = DowkerPersistentintervals(A)
+figure = PlotBettiCurves(intervals, graph_density)
+open("betti-curves.html", "w") do io
+    show(io, MIME"text/html"(), figure)
+end
+```
+
+The HTML loads Plotly.js from its CDN when opened.

@@ -162,3 +162,5 @@ m, T = simplexmap(C)
 @test Simplicial.TestPersistenceComputationsOfDowkerComplex()
 
 include("oat_persistence.jl")
+
+include("betti_curves.jl")
