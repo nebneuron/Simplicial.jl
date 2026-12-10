@@ -1,42 +1,18 @@
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -94,9 +94,6 @@
- [dependencies.primes]
- version = "0.3.0"
- 
+@@ -97,3 +96,0 @@
 -[dependencies.pyo3]
 -version = "0.25.0"
 -features = ["ordered-float"]
- 
- [dependencies.rand]
- version = "0.8.3"
 --- a/src/topology/simplicial/simplices/unweighted.rs
 +++ b/src/topology/simplicial/simplices/unweighted.rs
-@@ -8,7 +8,6 @@
- 
- 
- use ndarray::Order;
+@@ -11 +10,0 @@
 -use pyo3::IntoPyObject;
- 
- use crate::algebra::rings::traits::RingOperations;
- use crate::utilities::order::{is_sorted_strictly, OrderOperatorAuto};
-@@ -40,7 +39,7 @@
- /// a substantial tool set to work with vector representations.  Using this more
- /// primitive data format may simplifiy your code, and provide access to a 
- /// broader tool set.
+@@ -43 +42 @@
 -#[derive(Debug, PartialEq, Clone, Eq, Hash, IntoPyObject)]
 +#[derive(Debug, PartialEq, Clone, Eq, Hash)]
- pub struct Simplex< Vertex > 
- { 
-     pub vertices: Vec< Vertex >     //  vertices should be sorted in ascending order
 --- a/src/topology/simplicial/simplices/weighted.rs
 +++ b/src/topology/simplicial/simplices/weighted.rs
-@@ -9,8 +9,6 @@
- use itertools::Itertools;
- use num::Bounded;
- use ordered_float::OrderedFloat;
+@@ -12,2 +11,0 @@
 -use pyo3::types::{PyDict, PyDictMethods};
 -use pyo3::{pyclass, IntoPyObject, Py, PyAny};
- 
- 
- 

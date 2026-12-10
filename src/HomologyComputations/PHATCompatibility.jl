@@ -1,6 +1,10 @@
 # Compatibility for the exported, one-based PHAT cell-array format. All
 # reduction is performed by the same OAT backend as PersistenceIntervals.
-PHAT_BettiNumbers(D::DirectedComplex) = BettiNumbers(D)
+function PHAT_BettiNumbers(D::DirectedComplex, skeleton_dimension=D.dim)
+    D.dim < 0 && return Int[]
+    cells = FiltrationOfZ2Complexes(FiltrationOfDirectedComplexes(D), skeleton_dimension)
+    return [size(group, 1) for group in PersistenceIntervals(cells)]
+end
 
 function _complex_from_phat(n::UInt64, A::Matrix{Int64})
     dimensions = Int[]
@@ -36,9 +40,9 @@ function compute_PersistenceIntervals_Of_PHAT_array(n::UInt64, capacity::UInt64,
     pairs = _oat_pairs(F, F.dim)
     result = Int[]
     for (i, death) in enumerate(pairs)
-        death > 0 && append!(result, (i, death))
+        death > 0 && append!(result, (i-1, death-1))
     end
     push!(result, -1)
-    append!(result, findall(iszero, pairs))
+    append!(result, (i-1 for i in findall(iszero, pairs)))
     return result
 end

@@ -121,6 +121,10 @@ function BettiNumbers(K::AbstractSimplicialComplex)::Vector{Int}
 end
 
 function BettiNumbers(K::DirectedComplex, maxdim=Inf)::Vector{Int}
+    K.dim < 0 && return Int[]
+    if maxdim != Inf && !(maxdim isa Integer && 0 <= maxdim <= K.dim)
+        throw(ArgumentError("invalid homology dimension"))
+    end
     return [size(bars, 1) for bars in PersistenceIntervals(FiltrationOfDirectedComplexes(K), maxdim)]
 end
 
@@ -148,26 +152,21 @@ end
 
 
 """
-Usage:  Bettis = Intervals2Bettis(Intervals, NumberOfFiltrationSteps, maxdim)
-This function transforms Persistent intervals to Betti Curves. Beta_0 is discarded.
-The output is therefore Bettis[d,s]= the betti number \beta_d
+    Intervals2Bettis(intervals, nsteps, maxdim=length(intervals)-1)
 
-
+Return the Betti numbers in positive degrees at each filtration step. Row
+`d` contains the curve for degree `d`. A bar is alive from birth up to,
+and excluding, its death step.
 """
-function Intervals2Bettis(Intervals::PersistenceIntervalsType, NumberOfFiltrationSteps::Int, maxdim::Int=-2)::Matrix{Int}
-    # NumberOfFiltrationSteps=length(Rhos)
-    if maxdim==-2 ; maxdim=length(Intervals)-1 ;end
-    Bettis=zeros(Int,maxdim,NumberOfFiltrationSteps);
-    for d=1:maxdim
-        if size(Intervals[d+1],1)!=0
-        for step=1:NumberOfFiltrationSteps
-                  for k=1: size( Intervals[d+1],1)
-                    if (step>=Intervals[d+1][k,1]) &&  (step<=Intervals[d+1][k,2])
-                      Bettis[d, step ]+=1
-                    end
-                  end
-        end # for step=1:NumberOfFiltrationSteps
+function Intervals2Bettis(intervals::PersistenceIntervalsType, nsteps::Int, maxdim::Int=-2)::Matrix{Int}
+    maxdim == -2 && (maxdim = max(0, length(intervals)-1))
+    0 <= maxdim <= max(0, length(intervals)-1) || throw(ArgumentError("invalid homology dimension"))
+    nsteps >= 0 || throw(ArgumentError("number of steps must be nonnegative"))
+    bettis = zeros(Int, maxdim, nsteps)
+    for d in 1:maxdim, (birth, death) in eachrow(intervals[d+1])
+        for step in 1:nsteps
+            birth <= step < death && (bettis[d,step] += 1)
         end
-    end #   for d=1:maxdim
-    return Bettis
+    end
+    return bettis
 end

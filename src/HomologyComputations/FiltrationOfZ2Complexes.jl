@@ -56,21 +56,13 @@ Usage:
 A=PHATarray(Fz)
 """
 function PHATarray(Fz::FiltrationOfZ2Complexes)::Array{Int64,2};
-Nelements=length(Fz.dimensions)
-cells=Array{Int,1}([]); # initialize as empty
-
-# now we push the appropriate numbers into the array cells
-        for currentcellnumber=1:Nelements;
-            d=Fz.dimensions[currentcellnumber]
-            if d==0;    append!(cells,[currentcellnumber,0,-1]);
-            else        append!(cells,[currentcellnumber,d])
-                        
-                        append!(cells, sort(Fz.boundaries[currentcellnumber]));
-                        push!(cells,-1);
-            end
-        end
-
-return reshape(cells, 1,length(cells))
+    cells = Int64[]
+    for (id, d) in enumerate(Fz.dimensions)
+        append!(cells, (id, d))
+        append!(cells, sort(Fz.boundaries[id]))
+        push!(cells, -1)
+    end
+    return reshape(cells, 1, :)
 end
 
 

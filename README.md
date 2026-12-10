@@ -10,34 +10,27 @@ The work was supported by the ARO award W911NF-15-1-0084 and NIH R01GM117592.
 DISCLAIMER: This software is still in development. The documentation is currently very sparse. Use at your own risk! Please let us know if you'd like to contribute.  
 
 
-This package interfaces with existing TDA software for homology computations. Currently it uses [PHAT](https://github.com/blazs/phat) and [Perseus](http://people.maths.ox.ac.uk/nanda/perseus/index.html).  In the future, `Simplicial` will interface with other TDA software as well.
+## Installation
 
+Simplicial requires Julia 1.10 or later. Install the repository version from the Julia REPL with
 
-# Installation:
-
-This version requires Julia 1.10 or higher and uses Graphs.jl in place of
-LightGraphs.jl. The CI configuration tests Julia 1.10 (LTS) and current Julia.
-
-Simplicial homology uses the bundled Perseus 4 executable, which is provided
-for x86-64 systems. On another architecture, compile a compatible Perseus 4
-executable and set `SIMPLICIAL_PERSEUS` to its absolute path before starting
-Julia. Perseus 6 uses a different input format and is not a drop-in replacement.
-The separate PHAT interfaces also rely on bundled x86-64 libraries. On other
-architectures `SIMPLICIAL_PHAT` can point to a compatible PHAT shared library
-built from the included source. For example, on Linux, from the checkout root:
-
-```sh
-c++ -std=c++11 -O2 -shared -fPIC src/HomologyComputations/phat/src/interface_with_julia.cpp -o /tmp/simplicial-phat.so
-export SIMPLICIAL_PHAT=/tmp/simplicial-phat.so
+```julia
+import Pkg
+Pkg.add(url="https://github.com/nebneuron/Simplicial.jl")
 ```
 
-`PlotBettiCurves` relies on an undeclared Plotly
-interface and is not currently supported.
- 
+## Homology and persistence
 
-Installing this package is accomplished by
+`BettiNumbers` and `PersistenceIntervals` use the Rust Open Applied Topology (OAT) library over the two-element field. Julia selects the native library through its artifact system. Simplicial filtrations use the earliest birth of each face. Directed filtrations preserve vertex order, so adding the edge `[2,1]` after `[1,2]` creates a one-dimensional cycle. Explicit `FiltrationOfZ2Complexes` inputs must have their cells in filtration order with each boundary preceding its coface.
+
+```julia
+using Simplicial
+F = FiltrationOfDirectedComplexes(DirectedCodeword.([[1,2], [2,1]]), [2,7])
+PersistenceIntervals(F)  # H₀ = [2, ∞), H₁ = [7, ∞)
 ```
-import Pkg; Pkg.add("Simplicial");
-```
 
+Each interval is half-open. `Intervals2Bettis` now excludes a class at its death step, when the filling cell has entered the filtration. Degree-zero homology is unreduced. For finite complexes over this field the cohomology and homology dimensions agree. These APIs return ranks and interval endpoints. The signed boundary operators and real combinatorial Laplacians retain their original coefficient conventions.
 
+The positional `baseFileName` argument remains accepted for existing calls. The native backend operates in memory. The exported PHAT cell-array helpers remain compatible with their original input and output index conventions. Native development instructions are in [native/README.md](native/README.md).
+
+`PlotBettiCurves` relies on an undeclared Plotly interface and is currently unsupported.

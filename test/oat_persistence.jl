@@ -1,0 +1,124 @@
+using Random
+
+# Independent, left-to-right binary column reduction for small test fixtures.
+# On PR #34 the same 63 directed families agreed with native PHAT.
+function expected_bars(facets, births)
+    first_time = Dict{Tuple, Int}()
+    for (word,t) in zip(facets,births)
+        for bits in 1:(2^length(word)-1)
+            face = Tuple(word[i] for i in eachindex(word) if !iszero(bits & (1 << (i-1))))
+            first_time[face] = min(t,get(first_time,face,t))
+        end
+    end
+    cells = sort(collect(keys(first_time)); by=f -> (first_time[f],length(f),f))
+    index = Dict(f => i for (i,f) in enumerate(cells))
+    pivots = Dict{Int,BitSet}()
+    births_idx = BitSet()
+    result = [Tuple{Float64,Float64}[] for _ in 1:maximum(length,cells)]
+    for (j,face) in enumerate(cells)
+        col = BitSet()
+        if length(face)>1
+            for i in eachindex(face)
+                symdiff!(col, (index[Tuple(v for (k,v) in enumerate(face) if k != i)],))
+            end
+        end
+        while !isempty(col) && haskey(pivots,maximum(col))
+            symdiff!(col,pivots[maximum(col)])
+        end
+        if isempty(col)
+            push!(births_idx,j)
+        else
+            i = maximum(col)
+            pivots[i] = col
+            delete!(births_idx,i)
+            b,d = first_time[cells[i]], first_time[face]
+            b < d && push!(result[length(cells[i])],(b,d))
+        end
+    end
+    for i in births_idx
+        push!(result[length(cells[i])],(first_time[cells[i]],Inf))
+    end
+    return sort!.(result)
+end
+orders = [[2,5,9],[2,9,5],[5,2,9],[5,9,2],[9,2,5],[9,5,2]]
+@testset "All nonempty triangle permutation families" begin
+    for mask in 1:63
+        fs = orders[[!iszero(mask & (1 << (i-1))) for i in eachindex(orders)]]
+        ts = [mod(2*i+3,5) for i in eachindex(fs)]
+        reference = expected_bars(fs,ts)
+        actual = PersistenceIntervals(FiltrationOfDirectedComplexes(DirectedCodeword.(fs), ts))
+        @test [sort(Tuple.(eachrow(m))) for m in actual] == reference
+        @test BettiNumbers(DirectedComplex(fs)) == [count(x->isinf(x[2]), bars) for bars in reference]
+    end
+end
+
+@testset "General simplicial filtrations" begin
+    rng = MersenneTwister(3711)
+    for _ in 1:30
+        fs = [sort!(unique(rand(rng, -3:5, rand(rng, 1:6)))) for _ in 1:10]
+        ts = rand(rng, 1:5, length(fs))
+        F = FiltrationOfSimplicialComplexes(CodeWord.(fs), ts, CodeWord(Iterators.flatten(fs)))
+        expected = expected_bars(fs, ts)
+        @test [sort(Tuple.(eachrow(m))) for m in PersistenceIntervals(F)] == expected
+        @test [sort(Tuple.(eachrow(m))) for m in PersistenceIntervals(F, 1)] == expected[1:2]
+    end
+
+    sphere = SimplicialComplex([[1,2,3],[1,2,4],[1,3,4],[2,3,4]])
+    @test BettiNumbers(sphere) == [1,0,1]
+    @test BettiNumbers(TwoTorus()) == [1,2,1]
+    @test BettiNumbers(KleinBottle()) == [1,2,1]
+    @test BettiNumbers(DirectedComplex(KleinBottle())) == [1,2,1]
+    # Minimal six-vertex triangulation of RP²; the two positive-degree
+    # classes distinguish F₂ from characteristic-zero homology.
+    rp2 = SimplicialComplex([[1,2,3],[1,2,4],[1,3,5],[1,4,6],[1,5,6],
+                             [2,3,6],[2,4,5],[2,5,6],[3,4,5],[3,4,6]])
+    @test BettiNumbers(rp2) == [1,1,1]
+    @test isempty(BettiNumbers(IrrelevantComplex()))
+    @test isempty(BettiNumbers(VoidComplex()))
+
+    F = FiltrationOfSimplicialComplexes(CodeWord.([[-9,4],[-9,4],[4,7],[-9,7],[-9,4,7]]),
+                                        [3,1,1,2,4], CodeWord([-9,4,7]))
+    bars = PersistenceIntervals(F, 3, joinpath("unused directory", "arbitrary prefix"))
+    @test bars[1] == [1.0 Inf]
+    @test bars[2] == [2.0 4.0]
+    @test size(bars[3]) == size(bars[4]) == (0,0)
+    sorted_F = FiltrationOfSimplicialComplexes(CodeWord.([[1,2],[2,3],[1,3],[1,2,3]]), [1,1,2,4])
+    curve = Intervals2Bettis(PersistenceIntervals(sorted_F), 4, 1)
+    @test curve == [0 1 1 0]
+    @test vec(curve) == [BettiNumbers(Sample(sorted_F, t))[2] for t in 1:4]
+    @test PersistenceIntervals(F, 0) == bars[1:1]
+    @test_throws ArgumentError PersistenceIntervals(F, -1)
+    @test_throws ArgumentError PersistenceIntervals(F, NaN)
+    @test_throws ArgumentError PersistenceIntervals(F, 1.5)
+end
+
+@testset "Explicit F₂ chains and low-level compatibility" begin
+    F = FiltrationOfZ2Complexes([0,0,1,1,2], 2,
+          [Int[],Int[],[2,1],[1,2],[4,3]], [0,0,1,3,6], 6)
+    expected = [[0.0 1.0; 0.0 Inf], [3.0 6.0], zeros(0,2)]
+    @test PersistenceIntervals(F) == expected
+    @test PersistenceIntervals(F, 1) == expected[1:2]
+    A = PHATarray(F)
+    @test F.boundaries[5] == [4,3]
+    @test phat_compute_betti_numbers(UInt64(5), UInt64(2), A) == [1,0,0]
+    # PHAT takes one-based IDs and historically returns zero-based pair IDs.
+    @test compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(6), A) == [1,2,3,4,-1,0]
+    @test_throws ArgumentError compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(3), A)
+    @test_throws ArgumentError phat_compute_betti_numbers(UInt64(2), UInt64(1), A)
+    loop = FiltrationOfDirectedComplexes([DirectedCodeword([1,1])], [2])
+    @test PersistenceIntervals(loop) == [[2.0 Inf],[2.0 Inf]]
+    @test PHAT_BettiNumbers(DirectedComplex([[1,2,3]]), 1) == [1,1]
+
+    for invalid in (
+        FiltrationOfZ2Complexes([0,1],1,[Int[],[3]],[1,2],2),
+        FiltrationOfZ2Complexes([0,2],2,[Int[],[1]],[1,2],2),
+        FiltrationOfZ2Complexes([0,1,2],2,[Int[],[1],[2]],[1,1,1],1),
+        FiltrationOfZ2Complexes([0,1],1,[Int[],[1]],[2,1],2),
+        FiltrationOfZ2Complexes([0,1],1,[Int[]],[1,2],2),
+    )
+        @test_throws ArgumentError PersistenceIntervals(invalid)
+    end
+    tasks = [Threads.@spawn PersistenceIntervals(F) for _ in 1:8]
+    GC.gc()
+    @test all(task -> fetch(task) == expected, tasks)
+end
