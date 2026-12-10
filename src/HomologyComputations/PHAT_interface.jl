@@ -86,58 +86,30 @@ P=PersistenceIntervals(Fz);
 show(P); 
 """
 function PersistenceIntervals(complex::Simplicial.FiltrationOfZ2Complexes)::Simplicial.PersistenceIntervalsType
-isempty(complex.dimensions) && return PersistenceIntervalsType()
-result =
-compute_PersistenceIntervals_Of_PHAT_array(convert(UInt64,length(complex.dimensions)),convert(UInt64,length(complex.dimensions)+1),PHATarray(complex));
-# now we translate the sequence numbers to the fitration numbers
-# initialize the empty persistence interval
-PersistenceIntervals=  (VERSION < v"0.7.0") ? PersistenceIntervalsType(complex.dim+1) : PersistenceIntervalsType(undef,complex.dim+1)  
-for d=0:complex.dim;
-    PersistenceIntervals[d+1]= (VERSION < v"0.7.0") ? SingleDimensionPersistenceIntervalsType(0,0) : SingleDimensionPersistenceIntervalsType(undef,0,0) ;
-end
-###
-dimensions_of_intervals=Vector{Int}()
-deathtimes=(VERSION < v"0.7.0") ?  Vector{Float64}(0) :  Vector{Float64}(undef, 0);
-birthtimes=(VERSION < v"0.7.0") ?  Vector{Float64}(0) :  Vector{Float64}(undef, 0);
-  
-i=1; IsInfiniteInterval=false;
-while i<=length(result)
-if (!IsInfiniteInterval)&&(result[i]==-1);
-    IsInfiniteInterval= true;
-    i+=1# skip the -1 to the next
-    i > length(result) && break
-end
-
-Has_Zero_Length=false;
-
-the_birth_cell=result[i] + 1; # PHAT uses zero-based cell indices
-birth_time=Float64(complex.birth[the_birth_cell]);
-
-    if !IsInfiniteInterval
-        death_time=Float64(complex.birth[result[i+1] + 1]);
-        if death_time==birth_time; Has_Zero_Length=true;end
-        i+=1 # skip to the next element in the vector result
-    else
-        death_time=Inf
+    isempty(complex.dimensions) && return PersistenceIntervalsType()
+    ncells = UInt64(length(complex.dimensions))
+    raw = compute_PersistenceIntervals_Of_PHAT_array(ncells, ncells + 1, PHATarray(complex))
+    # The shipped May 2018 binary returns 1-based cell IDs, while the C++ source
+    # returns 0-based IDs. Every cell appears exactly once among the endpoints.
+    offset = 0 in raw ? 1 : 0
+    bars = [Tuple{Float64,Float64}[] for _ in 0:complex.dim]
+    infinite = false
+    i = 1
+    while i <= length(raw)
+        if raw[i] == -1
+            infinite = true
+            i += 1
+            continue
+        end
+        cell = raw[i] + offset
+        birth = complex.birth[cell]
+        death = infinite ? Inf : complex.birth[raw[i+1] + offset]
+        if death != birth
+            push!(bars[complex.dimensions[cell]+1], (birth, death))
+        end
+        i += infinite ? 1 : 2
     end
-
-if !Has_Zero_Length
-push!(dimensions_of_intervals,complex.dimensions[the_birth_cell]);
-push!(birthtimes,birth_time);
-push!(deathtimes,death_time);
-end
-
-i+=1;
-end
-# now we compose the PersistenceIntervals array
-for d=0:complex.dim;
-cycle_indices_in_d=find(dimensions_of_intervals.==d);
-PersistenceIntervals[d+1]=zeros(Float64, length(cycle_indices_in_d), 2);
-for j=1: length(cycle_indices_in_d);
-    PersistenceIntervals[d+1][j,:]=[ birthtimes[cycle_indices_in_d[j]] deathtimes[cycle_indices_in_d[j]]]
-end
-end
-return PersistenceIntervals
+    return [hcat(first.(intervals), last.(intervals)) for intervals in bars]
 end
 
 
