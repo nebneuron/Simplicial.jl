@@ -25,7 +25,11 @@ function _face_complex(F, celldim::Int)
             throw(ArgumentError("simplicial filtration steps must be positive"))
         end
         vertices = Int.(collect(facet))
-        F isa FiltrationOfSimplicialComplexes && sort!(vertices)
+        if F isa FiltrationOfSimplicialComplexes
+            sort!(vertices)
+        elseif !allunique(vertices)
+            throw(ArgumentError("a directed simplex cannot contain repeated vertices"))
+        end
         for k in 1:min(length(vertices), celldim + 1)
             for face in combinations(vertices, k)
                 key = Tuple(face)

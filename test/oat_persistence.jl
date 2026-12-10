@@ -107,7 +107,8 @@ end
     @test compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(6), A; indexbase=0) == [1,2,3,4,-1,0]
     @test_throws ArgumentError compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(3), A)
     @test_throws ArgumentError phat_compute_betti_numbers(UInt64(2), UInt64(1), A)
-    loop = FiltrationOfDirectedComplexes([DirectedCodeword([1,1])], [2])
+    @test_throws ArgumentError PersistenceIntervals(FiltrationOfDirectedComplexes([DirectedCodeword([1,1])], [2]))
+    loop = FiltrationOfZ2Complexes([0,1], 1, [Int[],[1,1]], [2,2], 2)
     @test PersistenceIntervals(loop) == [[2.0 Inf],[2.0 Inf]]
     @test PHAT_BettiNumbers(DirectedComplex([[1,2,3]]), 1) == [1,1]
 
@@ -123,4 +124,35 @@ end
     tasks = [Threads.@spawn PersistenceIntervals(F) for _ in 1:8]
     GC.gc()
     @test all(task -> fetch(task) == expected, tasks)
+end
+
+# The pre-existing signed boundary operators give an independent construction
+# of the dual cochain complex. Reduce its transposed integer matrices over F₂.
+function binary_rank(matrix)
+    A = isodd.(Matrix(matrix))
+    rank = 0
+    for j in axes(A, 2)
+        pivot = findfirst(i -> A[i,j], rank+1:size(A,1))
+        isnothing(pivot) && continue
+        row = rank + pivot
+        rank += 1
+        A[[rank,row],:] = A[[row,rank],:]
+        for i in rank+1:size(A,1)
+            A[i,j] && (A[i,:] .= xor.(A[i,:], A[rank,:]))
+        end
+    end
+    return rank
+end
+
+@testset "Directed cohomology dimensions over F₂" begin
+    for D in (DirectedComplex([[1,2],[2,1]]), DirectedComplex(orders),
+              DirectedComplex(KleinBottle()), DirectedComplex(TwoTorus()))
+        P = GradedPoset(D)
+        delta = [transpose(BoundaryOperator(P, k)) for k in 1:P.dim]
+        @test all(iszero(mod.(delta[i+1] * delta[i], 2)) for i in 1:length(delta)-1)
+        # H^k = ker(δ^k) / im(δ^{k-1}); the ordinary complex starts at C^0.
+        ranks = [0; binary_rank.(delta); 0]
+        cohomology = [P.Nelements[k+2] - ranks[k+1] - ranks[k+2] for k in 0:P.dim]
+        @test BettiNumbers(D) == cohomology
+    end
 end
