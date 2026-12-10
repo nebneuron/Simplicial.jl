@@ -1,4 +1,8 @@
 using Aqua
+
+# JET loads Revise on recent Julia versions. Polling also works on hosts with
+# exhausted file watcher limits.
+get!(ENV, "JULIA_REVISE_POLL", "1")
 using JET
 
 @testset "Package quality" begin
