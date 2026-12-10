@@ -2,7 +2,7 @@ name = "Simplicial"
 uuid = "bb1577d6-fed0-5ffd-8131-5296c7c3c7ad"
 keywords = ["algebraic topology", "TDA", "Homology"]
 license = "GPL-3.0-only"
-version = "0.2.0"
+version = "0.3.0"
 
 
 [deps]

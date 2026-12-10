@@ -20,6 +20,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: '1.91.1'
+      - name: Install Rust license documentation
+        run: rustup component add rust-docs
       - name: Install BinaryBuilder
         run: julia --project=native/binarybuilder -e 'using Pkg; Pkg.add("BinaryBuilder")'
       - name: Fetch and vendor locked Rust sources
@@ -49,6 +51,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: '1.91.1'
+      - name: Install Rust license documentation
+        run: rustup component add rust-docs
       - name: Prepare and build OAT bridge
         run: |
           bash native/prepare-oat.sh
@@ -58,6 +62,10 @@ jobs:
         env:
           SIMPLICIAL_OAT_LIBRARY: ${{ github.workspace }}/native/target/release/libsimplicial_oat.dylib
         run: julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
+      - name: Collect additional license notices
+        run: bash native/collect-notices.sh
+      - name: Vendor dependency license files
+        run: cargo vendor --locked --manifest-path native/Cargo.toml native/license-vendor > /dev/null
       - name: Package artifact
         run: julia native/package-artifact.jl native/target/release/libsimplicial_oat.dylib artifact-out https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-63106d1
       - uses: actions/upload-artifact@v4
