@@ -1,100 +1,161 @@
-
-
 """
-    BettiNumbers(K::SimplicialComplex)::Array{Int,1}
-    This computes the Betti numbers of the simplicial complex over the field F_2
-    Usage: betti=BettiNumbers(K)
-    Here betti[i] is the dimension of the (i-1)-dimensional homology group
+    PersistenceIntervals(filtration, maxdim=Inf, baseFileName="Temp")
+
+Compute ordinary persistent homology over F₂. Entry `d+1` contains the
+birth and death of each positive-length interval in dimension `d`. An
+infinite death denotes an essential class. For a simplicial filtration the
+legacy third argument is accepted for compatibility. Computation uses no files.
 """
-function BettiNumbers(K::AbstractSimplicialComplex)::Array{Int,1}
-I=PersistenceIntervals(FiltrationOfSimplicialComplexes(K));
-L=length(I);
-betti= VERSION>= v"0.7.0" ?  Array{Int,1}(undef, L)  : Array{Int,1}(L)
-for i=1:L
-    betti[i]=size(I[i],1);
-end
-return betti
-end
+function PersistenceIntervals end
 
-
-
-function MySortRows(x::SingleDimensionPersistenceIntervalsType,columnnumber::Int)
-  # this function sorts the rows of the matrix x by the elements of the columnnumber-th column
-         return x[sortperm([x[i,columnnumber] for i=1:size(x,1)]),:]
+function _homology_dimension(maxdim, highest)
+    maxdim == Inf && return max(-1, highest)
+    (maxdim isa Real && isinteger(maxdim) && 0 <= maxdim < typemax(Int) - 2) ||
+        throw(ArgumentError("maxdim must be a nonnegative integer or Inf"))
+    return Int(maxdim)
 end
 
-
-"""
-  Usage: Intervals=PersistenceIntervals(FilteredComplex,maxdim,baseFileName);
-
-  This function computes Persistance intervals (over F_2) of a Filtered complex
-  The inputs are
-  (1) a filtered complex of type FiltrationOfSimplicialComplexes,
-  (2) an upper bound for the computation of considered dimensions H_k
-  (i.e. we only compute H_k for k less than or equal to maxdim)
-  The output is an array, whose ith entry is the (i-1)-dimensional persistence intervals.
-
-"""
-function PersistenceIntervals(FilteredComplex::FiltrationOfSimplicialComplexes, maxdim=Inf, baseFileName::String="Temp")::PersistenceIntervalsType
-
-    all(<(0), FilteredComplex.dimensions) && return PersistenceIntervalsType()
-    maxdim_in_filtration=maximum(FilteredComplex.dimensions);
-    if isinf(maxdim); maxdim=maxdim_in_filtration;
-
-    elseif any(FilteredComplex.dimensions.>maxdim+1) # i.e. if any of the facets' dimensions  exeeds one that is necessary to compute H_k for k<=maxdim
-         return PersistenceIntervals(Skeleton(FilteredComplex,maxdim+1),maxdim,baseFileName)
+# Both generator filtration types are mutable, including their cached dimensions.
+function _generator_dimension(F)
+    length(F.faces) == length(F.birth) == length(F.dimensions) ||
+        throw(ArgumentError("faces, births and dimensions differ in length"))
+    highest = -2
+    for (i, face) in enumerate(F.faces)
+        d = length(face) - 1
+        F.dimensions[i] == d ||
+            throw(ArgumentError("stored dimension of generator $i is $(F.dimensions[i]), expected $d"))
+        highest = max(highest, d)
     end
-    # need to include time as well such as Dates.unix2datetime(time())
-    ## Use perseusWin.exe to compute the persistence intervals and store them in txt files
-    TheLocationOfPerseusExecutable=PATHOF_Simplicial*"/HomologyComputations/perseus/"
-    print("Computing simplicial homology. This may take some time and memory..")
-    perseus = get(ENV, "SIMPLICIAL_PERSEUS", "")
-    if isempty(perseus)
-        Sys.ARCH == :x86_64 || error("The bundled Perseus executable requires x86_64. Set SIMPLICIAL_PERSEUS to a compatible Perseus 4 executable.")
-        perseus = is_windows() ? joinpath(TheLocationOfPerseusExecutable, "perseusWin.exe") :
-                  is_linux() ? joinpath(TheLocationOfPerseusExecutable, "perseusLin") :
-                  is_apple() ? joinpath(TheLocationOfPerseusExecutable, "perseusMac") :
-                  error("Unsupported operating system; set SIMPLICIAL_PERSEUS to a compatible Perseus 4 executable.")
-    end
-    # Each call owns its files, even when two callers request the same prefix.
-    parent = dirname(baseFileName)
-    return mktempdir(isempty(parent) ? tempdir() : parent) do dir
-        prefix = joinpath(dir, "perseus-" * basename(baseFileName))
-        WritePerseusSimplexFile(FilteredComplex, prefix)
-        run(`$perseus nmfsimtop $prefix.txt $prefix`)
-        intervals = [zeros(0, 0) for _ in 0:maxdim]
-        for k in 0:maxdim
-            path = "$(prefix)_$k.txt"
-            isfile(path) && filesize(path) > 0 || continue
-            data = readdlm(path, Float64)
-            isempty(data) && continue
-            sorted = MySortRows(data, 1)
-            replace!(view(sorted, :, 2), -1.0 => Inf)
-            intervals[k+1] = sorted
+    return highest
+end
+
+# Generate only the requested skeleton. For ordered simplices each face is a
+# subsequence. Opposite vertex orders therefore remain distinct cells.
+function _face_complex(F, celldim::Int)
+    first_birth = Dict{Tuple{Vararg{Int}},Int}()
+    for (facet, t) in zip(F.faces, F.birth)
+        if F isa FiltrationOfSimplicialComplexes && t < 1
+            throw(ArgumentError("simplicial filtration steps must be positive"))
         end
-        return intervals
+        vertices = Int.(collect(facet))
+        if F isa FiltrationOfSimplicialComplexes
+            sort!(vertices)
+        elseif !allunique(vertices)
+            throw(ArgumentError("a directed simplex cannot contain repeated vertices"))
+        end
+        for k in 1:min(length(vertices), celldim + 1)
+            for face in combinations(vertices, k)
+                key = Tuple(face)
+                first_birth[key] = min(t, get(first_birth, key, t))
+            end
+        end
+    end
+    cells = sort!(collect(keys(first_birth)), by=c -> (first_birth[c], length(c), c))
+    index = Dict(c => i for (i,c) in enumerate(cells))
+    boundaries = Vector{Vector{Int}}(undef, length(cells))
+    for (i, cell) in enumerate(cells)
+        boundaries[i] = length(cell) <= 1 ? Int[] :
+            [index[Tuple(f)] for f in combinations(collect(cell), length(cell)-1)]
+    end
+    return FiltrationOfZ2Complexes(Int[length(c)-1 for c in cells], celldim,
+                                  boundaries, Int[first_birth[c] for c in cells], F.depth)
+end
+
+function FiltrationOfZ2Complexes(F::FiltrationOfDirectedComplexes, maxdim=-1)
+    highest = _generator_dimension(F)
+    if highest < 0
+        return FiltrationOfZ2Complexes(Int[], -2, Vector{Int}[], Int[], 0)
+    end
+    maxdim == -1 && return _face_complex(F, highest)
+    (maxdim isa Integer && 0 <= maxdim <= highest) || throw(ArgumentError("maxdim out of bounds"))
+    return _face_complex(F, Int(maxdim))
+end
+
+function _oat_pairs(F::FiltrationOfZ2Complexes, maxdim::Int)
+    n = length(F.dimensions)
+    n == length(F.birth) == length(F.boundaries) ||
+        throw(ArgumentError("cell dimensions, births and boundaries differ in length"))
+    maximum(F.dimensions; init=-2) <= F.dim || throw(ArgumentError("cell dimension exceeds filtration dimension"))
+    offsets = Int64[0]
+    entries = Int64[]
+    for boundary in F.boundaries
+        for face in boundary
+            1 <= face <= n || throw(ArgumentError("boundary index outside the filtration"))
+            push!(entries, face - 1)
+        end
+        push!(offsets, length(entries))
+    end
+    partners = Vector{Int64}(undef, n)
+    message = zeros(UInt8, 256)
+    Libdl.dlopen(_oat_library()) do lib
+        version = ccall(Libdl.dlsym(lib, :simplicial_oat_abi_version), UInt32, ())
+        version == 1 || error("Unsupported Simplicial OAT ABI version $version")
+        status = ccall(Libdl.dlsym(lib, :simplicial_oat_pairs), Cint,
+            (UInt64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, UInt64, Ptr{Int64},
+             Int64, Ptr{Int64}, Ptr{UInt8}, UInt64),
+            n, F.dimensions, F.birth, offsets, length(entries), entries, maxdim,
+            partners, message, length(message))
+        if status != 0
+            reason = String(message[1:findfirst(iszero, message)-1])
+            status == 1 && throw(ArgumentError(reason))
+            error(reason)
+        end
+    end
+    return partners
+end
+
+function _interval_endpoint(time::Int)
+    value = Float64(time)
+    # Julia compares floats to integers exactly, including near typemax(Int).
+    value == time || throw(ArgumentError("interval endpoint $time cannot be represented exactly as Float64"))
+    return value
+end
+
+function _intervals(F::FiltrationOfZ2Complexes, maxdim::Int, empty_columns::Int)
+    pairs = _oat_pairs(F, maxdim)
+    isempty(pairs) && return PersistenceIntervalsType()
+    bars = [Tuple{Int,Union{Int,Nothing}}[] for _ in 0:maxdim]
+    for (i, p) in enumerate(pairs)
+        p < 0 && continue
+        birth = F.birth[i]
+        death = iszero(p) ? nothing : F.birth[p]
+        birth == death && continue
+        push!(bars[F.dimensions[i]+1], (birth, death))
+    end
+    return map(bars) do group
+        isempty(group) && return zeros(0, empty_columns)
+        sort!(group, by=b -> (b[1], isnothing(b[2]), something(b[2], 0)))
+        hcat([_interval_endpoint(birth) for (birth, _) in group],
+             [isnothing(death) ? Inf : _interval_endpoint(death) for (_, death) in group])
     end
 end
 
-
-""" The following function transfomrs the information of filtered complex into a fixed format:
-  The first row indicates how many "coordinates" are used to represent a vertex
-  From the 2nd row on, each row represents a simplex, and in each row,
-  (*) the first entry indicates the dimension of the simplex,
-  (*) in-between the first and last entry (exclusively) are the vertex indices of the simplex.
-  (*) the last entry indicates the birth time of the simplex,
-"""
-function WritePerseusSimplexFile(FilteredComplex::FiltrationOfSimplicialComplexes, baseFileName::String)
-  # See https://www.sas.upenn.edu/~vnanda/perseus/ for file formet
-         outfile = open("$baseFileName.txt", "w");
-         writedlm(outfile, "1");  # dimension of data points for perseus -- ignore but leave here
-         for i=1:length(FilteredComplex.faces);
-             writedlm(outfile, [(length(FilteredComplex.faces[i])-1) collect(FilteredComplex.faces[i])' (FilteredComplex.birth[i])  ], ' ');
-         end
-         close(outfile);
+function PersistenceIntervals(F::FiltrationOfSimplicialComplexes, maxdim=Inf, baseFileName::String="Temp")::PersistenceIntervalsType
+    d = _homology_dimension(maxdim, _generator_dimension(F))
+    return _intervals(_face_complex(F, d+1), d, 0)
 end
 
+function PersistenceIntervals(F::FiltrationOfDirectedComplexes, maxdim=Inf)::PersistenceIntervalsType
+    d = _homology_dimension(maxdim, _generator_dimension(F))
+    return _intervals(_face_complex(F, d+1), d, 2)
+end
 
+function PersistenceIntervals(F::FiltrationOfZ2Complexes, maxdim=Inf)::PersistenceIntervalsType
+    return _intervals(F, _homology_dimension(maxdim, F.dim), 2)
+end
+
+"""Compute the ordinary Betti numbers over F₂, starting with dimension zero."""
+function BettiNumbers(K::AbstractSimplicialComplex)::Vector{Int}
+    return [size(bars, 1) for bars in PersistenceIntervals(FiltrationOfSimplicialComplexes(K))]
+end
+
+function BettiNumbers(K::DirectedComplex, maxdim=Inf)::Vector{Int}
+    K.dim < 0 && return Int[]
+    if maxdim != Inf && !(maxdim isa Integer && 0 <= maxdim <= K.dim)
+        throw(ArgumentError("invalid homology dimension"))
+    end
+    return [size(bars, 1) for bars in PersistenceIntervals(FiltrationOfDirectedComplexes(K), maxdim)]
+end
 
 """
     DowkerPersistentintervals(A,maxdensity=1,maxdim=Inf,baseFileName="Temp")
@@ -120,26 +181,21 @@ end
 
 
 """
-Usage:  Bettis = Intervals2Bettis(Intervals, NumberOfFiltrationSteps, maxdim)
-This function transforms Persistent intervals to Betti Curves. Beta_0 is discarded.
-The output is therefore Bettis[d,s]= the betti number \beta_d
+    Intervals2Bettis(intervals, nsteps, maxdim=length(intervals)-1)
 
-
+Return the Betti numbers in positive degrees at each filtration step. Row
+`d` contains the curve for degree `d`. A bar is alive from birth up to,
+and excluding, its death step.
 """
-function Intervals2Bettis(Intervals::PersistenceIntervalsType, NumberOfFiltrationSteps::Int, maxdim::Int=-2)::Matrix{Int}
-    # NumberOfFiltrationSteps=length(Rhos)
-    if maxdim==-2 ; maxdim=length(Intervals)-1 ;end
-    Bettis=zeros(Int,maxdim,NumberOfFiltrationSteps);
-    for d=1:maxdim
-        if size(Intervals[d+1],1)!=0
-        for step=1:NumberOfFiltrationSteps
-                  for k=1: size( Intervals[d+1],1)
-                    if (step>=Intervals[d+1][k,1]) &&  (step<=Intervals[d+1][k,2])
-                      Bettis[d, step ]+=1
-                    end
-                  end
-        end # for step=1:NumberOfFiltrationSteps
+function Intervals2Bettis(intervals::PersistenceIntervalsType, nsteps::Int, maxdim::Int=-2)::Matrix{Int}
+    maxdim == -2 && (maxdim = max(0, length(intervals)-1))
+    0 <= maxdim <= max(0, length(intervals)-1) || throw(ArgumentError("invalid homology dimension"))
+    nsteps >= 0 || throw(ArgumentError("number of steps must be nonnegative"))
+    bettis = zeros(Int, maxdim, nsteps)
+    for d in 1:maxdim, (birth, death) in eachrow(intervals[d+1])
+        for step in 1:nsteps
+            birth <= step < death && (bettis[d,step] += 1)
         end
-    end #   for d=1:maxdim
-    return Bettis
+    end
+    return bettis
 end

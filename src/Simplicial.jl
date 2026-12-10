@@ -1,6 +1,7 @@
 __precompile__(true)
 module Simplicial
 using Combinatorics, Graphs
+import Pkg
 
 # used in package
 import IterTools: chain, distinct, product, subsets
@@ -62,7 +63,6 @@ map(include,
 
      # "utilities/function_AIMC_minus_C_and_link_AIMC_minus_C.jl",
 
-     "HomologyComputations/PersistenceIntervals.jl",
      "plotting/PlottingFunctions.jl",
 
      # Directed Complexes
@@ -76,7 +76,9 @@ map(include,
 
      # Filtrations Of Z2 Complexes
     "HomologyComputations/FiltrationOfZ2Complexes.jl",
-     "HomologyComputations/PHAT_interface.jl",
+     "HomologyComputations/OATLibrary.jl",
+     "HomologyComputations/PersistenceIntervals.jl",
+     "HomologyComputations/PHATCompatibility.jl",
 
     # Functions testing the homology computations:
     "HomologyComputations/Test_PersistenceComputations.jl",
@@ -148,7 +150,7 @@ export PlotBettiCurves
 # definitions related to directed complexes
 export DirectedCodeword, issubsequence, subset_of_a_sequence, IntersectionsOfSequences, DirectedComplex, Matrix2Permutations, EmptyDirectedCodeword
 export GradedPoset, BoundaryOperator, EulerCharacteristic
-export The_Location_Of_PHAT_Executables, phat_compute_betti_numbers, PHAT_BettiNumbers
+export phat_compute_betti_numbers, PHAT_BettiNumbers
 export PHATarray, compute_PersistenceIntervals_Of_PHAT_array,  FiltrationOfDirectedComplexes, FiltrationOfZ2Complexes, FiltrationOfRandomSequences
 export SkeletonOfFiltration
 export Laplacians

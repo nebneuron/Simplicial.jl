@@ -137,24 +137,6 @@ end
 
 
 """
-beta=BettiNumbers(D::DirectedComplex,maximaldimension=Inf)
-This function returns the Betti numbers of the homology of a   directed complex using an interface to PHAT
-
-Here the length of beta is equal to maximaldimension+1,
-beta[1] is 0-th Betti number  and beta[P.dim+1] is the P.dim-dimensional Betti number
-maximaldimension is an optional parameter to restrict the maximal possible dimension of homology to compute
-"""
-function BettiNumbers(D::DirectedComplex, maximaldimension=Inf)::Vector{Int}
-
-    D.dim < 0 && return Int[]
-    maxdim = maximaldimension == Inf ? D.dim : maximaldimension
-    maxdim isa Integer && 0 <= maxdim <= D.dim || throw(ArgumentError("Invalid homology dimension"))
-    skeleton_dim = min(D.dim, maxdim + 1)
-    return PHAT_BettiNumbers(D, skeleton_dim)[1:maxdim+1]
-end
-
-
-"""
 beta=BettiNumbers_naive_method(D::DirectedComplex,maximaldimension=Inf)
 
 This function returns the Betti numbers of the homology of a (so far only pure) directed complex

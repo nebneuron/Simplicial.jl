@@ -62,33 +62,29 @@ end
     @test_throws ArgumentError SkeletonOfFiltration(Z, 2)
     @test isempty(BettiNumbers(DirectedComplex(DirectedCodeword[])))
     @test isempty(PersistenceIntervals(FiltrationOfDirectedComplexes(DirectedCodeword[[]], [1])))
-    if haskey(ENV, "SIMPLICIAL_PHAT") || (Sys.ARCH == :x86_64 && (Sys.islinux() || Sys.isapple()))
-        @test BettiNumbers(DirectedComplex([[1, 2], [2, 3], [1, 3]])) == [1, 1]
-        digon = DirectedComplex([[1, 2], [2, 1]])
-        @test BettiNumbers(digon) == [1, 1]
-        @test BettiNumbers_naive_method(digon) == [1, 1]
-        @test [size(L, 1) - rank(Matrix(L)) for L in Laplacians(digon)] == [1, 1]
-        orders = [[1,2,3], [1,3,2], [2,1,3], [2,3,1], [3,1,2], [3,2,1]]
-        @test BettiNumbers(DirectedComplex(orders)) == [1, 0, 2]
-        reversed_edge = FiltrationOfDirectedComplexes(DirectedCodeword.([[1, 2], [2, 1]]), [2, 7])
-        @test PersistenceIntervals(reversed_edge) == [[2.0 Inf], [7.0 Inf]]
-        @test BettiNumbers(triangle, 0) == [1]
-        @test BettiNumbers(triangle, 1) == [1, 0]
-        intervals = PersistenceIntervals(F)
-        @test intervals[1] == [1.0 Inf]
-        @test intervals[2] == [3.0 Inf]
-        filled = FiltrationOfDirectedComplexes(
-            DirectedCodeword.([[1], [2], [1, 2], [2, 3], [1, 3], [1, 2, 3]]), [1, 2, 3, 4, 5, 6])
-        bars = PersistenceIntervals(filled)
-        @test Set(Tuple.(eachrow(bars[1]))) == Set([(1.0, Inf), (2.0, 3.0)])
-        @test bars[2] == [5.0 6.0]
-        @test size(bars[3]) == (0, 2)
-        skeleton = SkeletonOfFiltration(FiltrationOfZ2Complexes(filled), 1)
-        @test PersistenceIntervals(skeleton)[2] == [5.0 Inf]
-        @test isempty(PersistenceIntervals(FiltrationOfZ2Complexes(FiltrationOfDirectedComplexes(DirectedCodeword[], Int[]))))
-    else
-        @info "PHAT runtime tests skipped: no compatible native library"
-    end
+    @test BettiNumbers(DirectedComplex([[1, 2], [2, 3], [1, 3]])) == [1, 1]
+    digon = DirectedComplex([[1, 2], [2, 1]])
+    @test BettiNumbers(digon) == [1, 1]
+    @test BettiNumbers_naive_method(digon) == [1, 1]
+    @test [size(L, 1) - rank(Matrix(L)) for L in Laplacians(digon)] == [1, 1]
+    orders = [[1,2,3], [1,3,2], [2,1,3], [2,3,1], [3,1,2], [3,2,1]]
+    @test BettiNumbers(DirectedComplex(orders)) == [1, 0, 2]
+    reversed_edge = FiltrationOfDirectedComplexes(DirectedCodeword.([[1, 2], [2, 1]]), [2, 7])
+    @test PersistenceIntervals(reversed_edge) == [[2.0 Inf], [7.0 Inf]]
+    @test BettiNumbers(triangle, 0) == [1]
+    @test BettiNumbers(triangle, 1) == [1, 0]
+    intervals = PersistenceIntervals(F)
+    @test intervals[1] == [1.0 Inf]
+    @test intervals[2] == [3.0 Inf]
+    filled = FiltrationOfDirectedComplexes(
+        DirectedCodeword.([[1], [2], [1, 2], [2, 3], [1, 3], [1, 2, 3]]), [1, 2, 3, 4, 5, 6])
+    bars = PersistenceIntervals(filled)
+    @test Set(Tuple.(eachrow(bars[1]))) == Set([(1.0, Inf), (2.0, 3.0)])
+    @test bars[2] == [5.0 6.0]
+    @test size(bars[3]) == (0, 2)
+    skeleton = SkeletonOfFiltration(FiltrationOfZ2Complexes(filled), 1)
+    @test PersistenceIntervals(skeleton)[2] == [5.0 Inf]
+    @test isempty(PersistenceIntervals(FiltrationOfZ2Complexes(FiltrationOfDirectedComplexes(DirectedCodeword[], Int[]))))
 end
 
 C1 = CombinatorialCode([[], [1], [1,2], [2,3]])
@@ -164,3 +160,5 @@ m, T = simplexmap(C)
 # Test the computation of persistence intervals of a Dowker complex:
 
 @test Simplicial.TestPersistenceComputationsOfDowkerComplex()
+
+include("oat_persistence.jl")

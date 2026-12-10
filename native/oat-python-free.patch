@@ -1,0 +1,18 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -97,3 +96,0 @@
+-[dependencies.pyo3]
+-version = "0.25.0"
+-features = ["ordered-float"]
+--- a/src/topology/simplicial/simplices/unweighted.rs
++++ b/src/topology/simplicial/simplices/unweighted.rs
+@@ -11 +10,0 @@
+-use pyo3::IntoPyObject;
+@@ -43 +42 @@
+-#[derive(Debug, PartialEq, Clone, Eq, Hash, IntoPyObject)]
++#[derive(Debug, PartialEq, Clone, Eq, Hash)]
+--- a/src/topology/simplicial/simplices/weighted.rs
++++ b/src/topology/simplicial/simplices/weighted.rs
+@@ -12,2 +11,0 @@
+-use pyo3::types::{PyDict, PyDictMethods};
+-use pyo3::{pyclass, IntoPyObject, Py, PyAny};
