@@ -39,21 +39,21 @@ end
 
 A new code consisting of all intersections of one or more codewords of `C`.
 """
-intersection_completion(C::AbstractCombinatorialCode) = CombinatorialCode([intersect(cs...) for cs in combinations(collect(C))], vertices(C))
+intersection_completion(C::AbstractCombinatorialCode) = CombinatorialCode([intersect(cs...) for cs in combinations(collect(C)) if !isempty(cs)], vertices(C))
 
 """
     max_intersection_completion(C)
 
 A new code consisting of all intersections of one or more maximal codewords of `C`.
 """
-max_intersection_completion(C::AbstractCombinatorialCode) = CombinatorialCode([intersect(cs...) for cs in combinations(collect(max(C)))], vertices(C))
+max_intersection_completion(C::AbstractCombinatorialCode) = CombinatorialCode([intersect(cs...) for cs in combinations(collect(max(C))) if !isempty(cs)], vertices(C))
 
 """
     union_completion(C)
 
 The union-completion of a combinatorial code `C`, which is `C` together with
 """
-union_completion(C::AbstractCombinatorialCode) = CombinatorialCode([union(cs...) for cs in combinations(collect(C))], vertices(C))
+union_completion(C::AbstractCombinatorialCode) = CombinatorialCode([union(cs...) for cs in combinations(collect(C)) if !isempty(cs)], vertices(C))
 
 # other sorts of operations
 """

@@ -111,7 +111,7 @@ isirrelevant(C::AbstractFiniteSetCollection) = length(C) == 1 && [] in C
 
 # iterating over a collection C, as in a loop "for c in C ...", should yield Set{T}s, where
 # T is the vertex type of C.
-eltype(::Type{AbstractFiniteSetCollection{T}}) where T = Set{T}
+eltype(::Type{<:AbstractFiniteSetCollection{T}}) where T = Set{T}
 
 """
     MaximalSetIterator{T<:AbstractFiniteSetCollection}

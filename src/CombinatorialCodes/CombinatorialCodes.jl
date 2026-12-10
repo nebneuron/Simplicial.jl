@@ -84,12 +84,12 @@ mutable struct CombinatorialCode{T} <: AbstractCombinatorialCode{T}
     end
 end
 # preprocess the data to determine the type of vertices to use
-function CombinatorialCode(itr, V=unique(union(itr...)))
+function CombinatorialCode(itr, V=isempty(itr) ? Int[] : unique(union(itr...)))
     #TODO the extra `unique` in the method signature ensures that empty arrays (which
     #default to type `Array{Any,1}`) get ignored in determining the element type for `V`.
     #This is a quick hack for now; this should be handled more elegantly (and efficiently)
     #in the future. See also SimplicialComplex(itr, V)
-    T = isempty(V) ? TheIntegerType : eltype(V)
+    T = isempty(V) ? TheIntegerType : promote_type(map(typeof, collect(V))...)
     CombinatorialCode{T}(Set{T}.(collect(itr)), Set{T}(V))
 end
 function CombinatorialCode(B::AbstractMatrix{Bool}; order="rows")

@@ -44,21 +44,18 @@ function PersistenceIntervals(FilteredComplex::FiltrationOfSimplicialComplexes, 
          return PersistenceIntervals(Skeleton(FilteredComplex,maxdim+1),maxdim,baseFileName)
     end
     # need to include time as well such as Dates.unix2datetime(time())
-    WritePerseusSimplexFile(FilteredComplex, baseFileName);
     ## Use perseusWin.exe to compute the persistence intervals and store them in txt files
     TheLocationOfPerseusExecutable=PATHOF_Simplicial*"/HomologyComputations/perseus/"
     print("Computing simplicial homology. This may take some time and memory..")
-    if is_windows()
-        run(`$(TheLocationOfPerseusExecutable*"perseusWin.exe") nmfsimtop $baseFileName.txt $baseFileName`)
-    elseif is_linux()
-        perseus=TheLocationOfPerseusExecutable*"perseusLin"
-        run(`chmod +x $(TheLocationOfPerseusExecutable*"perseusLin")`)
-    elseif is_apple()
-        perseus=TheLocationOfPerseusExecutable*"perseusMac"
-        run(`chmod +x $perseus`)
-    else
-         error("Unsupported operating system: currently supported OSs are linux, mac os and windows. Cannot run perseus on this machine.")
+    perseus = get(ENV, "SIMPLICIAL_PERSEUS", "")
+    if isempty(perseus)
+        Sys.ARCH == :x86_64 || error("The bundled Perseus executable requires x86_64. Set SIMPLICIAL_PERSEUS to a compatible Perseus 4 executable.")
+        perseus = is_windows() ? joinpath(TheLocationOfPerseusExecutable, "perseusWin.exe") :
+                  is_linux() ? joinpath(TheLocationOfPerseusExecutable, "perseusLin") :
+                  is_apple() ? joinpath(TheLocationOfPerseusExecutable, "perseusMac") :
+                  error("Unsupported operating system; set SIMPLICIAL_PERSEUS to a compatible Perseus 4 executable.")
     end
+    WritePerseusSimplexFile(FilteredComplex, baseFileName);
      run(`$perseus nmfsimtop $baseFileName.txt $baseFileName`)
      println("..done!")
     ## Read from the result txt files the persistence intervals and store them into the array Intervals

@@ -12,8 +12,8 @@ Constructs the polar complex ``Γ(C)`` for the given code.
 
 """
 function polar_complex(C::AbstractCombinatorialCode{T}) where T
-    V = union(vertices(C), map(-,vertices(C)))
-    F = [union(c, map(-,setdiff(vertices(C), c))) for c in C]
+    V = union(vertices(C), Set(-v for v in vertices(C)))
+    F = [union(c, Set(-v for v in setdiff(vertices(C), c))) for c in C]
     return SimplicialComplex{T}(F, V)
 end
 const Bicomplex = polar_complex # deprecated function

@@ -1,12 +1,22 @@
 using Simplicial
-using Base.Test
+using Test
+
+@testset "Modern Julia compatibility" begin
+    @test isempty(collect(SimplicialComplex([])))
+    @test length(SimplicialComplex([[1, 2]])) == 4
+    @test intersection_completion(CombinatorialCode([[1], [2]])) ==
+          CombinatorialCode([[], [1], [2]])
+    sequences = DirectedCodeword.([[1, 2, 3], [1, 3, 2]])
+    @test Set(Tuple.(IntersectionsOfSequences(sequences))) == Set([(1, 2), (1, 3)])
+    @test isempty(IntersectionsOfSequences(DirectedCodeword[]))
+end
 
 C1 = CombinatorialCode([[], [1], [1,2], [2,3]])
 C2 = CombinatorialCode([[], [1], [1,2],[2,3], [2,1]])
 
 @test C1 == C2
 
-CF1 = [PseudoMonomial([1,3],[]), PseudoMonomial([3],[2]), PseudoMonomial([2],[1,3])]
+CF1 = [Pseudomonomial([1,3],[]), Pseudomonomial([3],[2]), Pseudomonomial([2],[1,3])]
 
 @test CF1 == canonical_form(C1)
 

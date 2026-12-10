@@ -5,7 +5,7 @@ The function subset_of_a_sequence(the_seq::DirectedCodeword,the_subset::CodeWord
 
 """
 function subset_of_a_sequence(the_seq::DirectedCodeword,the_subset::CodeWord)::DirectedCodeword
-  newseq=DirectedCodeword(0);
+  newseq=DirectedCodeword();
   for i=1:length(the_seq)
     if the_seq[i] in the_subset
        push!(newseq,the_seq[i])
