@@ -4,6 +4,7 @@
         a, b, c = labels
         faces = [Set([a, b]), Set([b, c])]
         K = SimplicialComplex(faces)
+        @test @inferred(SimplicialComplex{eltype(labels)}(CombinatorialCode(K))) == K
         closure = collect(K)
         @test length(closure) == length(unique(closure)) == 6
         @test fvector(K) == [1, 3, 2]

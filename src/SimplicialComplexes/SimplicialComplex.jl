@@ -197,7 +197,9 @@ function _simplicial_complex(matrix::AbstractMatrix{Bool}, ::Type{T}) where T
     faces = [Set{T}(vertices[view(matrix, i, :)]) for i in axes(matrix, 1)]
     return SimplicialComplex{T}(faces, Set{T}(vertices))
 end
-SimplicialComplex{T}(C::AbstractFiniteSetCollection{T}) where T = SimplicialComplex{T}(collect(facets(C)), vertices(C))
+function SimplicialComplex{T}(C::AbstractFiniteSetCollection{T}) where T
+    return SimplicialComplex{T}(collect(Set{T}, facets(C)), vertices(C))
+end
 
 vertices(K::SimplicialComplex) = K.vertices
 
