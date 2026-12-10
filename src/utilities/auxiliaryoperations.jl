@@ -65,7 +65,9 @@ Converts set `s` into a logical index to the (ordered) vertex set `V`
 """
 function set_to_binary(s, V)
     b = falses(length(V))
-    b[indexin(collect(s),collect(V))] = true
+    indices = indexin(collect(s), collect(V))
+    any(isnothing, indices) && throw(ArgumentError("set contains vertices not in V"))
+    b[Int.(indices)] .= true
     return b
 end
 
@@ -80,7 +82,7 @@ redundant faces; to get unique rows from the result `B`, use `unique(B, 1)`
 function list_to_bitmatrix(L, V=collect(union(L...)))
     B = falses(length(L), length(V))
     for (i, l) in enumerate(L)
-        B[i, indexin(collect(l), V)] = true
+        B[i, indexin(collect(l), V)] .= true
     end
     return B
 end

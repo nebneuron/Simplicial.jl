@@ -212,6 +212,7 @@ end
 A `BitMatrix` representation of a code, with rows as codewords.
 Order of returned codewords matches that in `C.words`; assuming no one has been messing
 around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
+Columns correspond to the sorted vertex set, including unused vertices.
 """
 function matrix_form(C::CombinatorialCode)::BitArray{2}
     if  VERSION>= v"0.7.0" || C.Nwords<2
@@ -237,9 +238,15 @@ around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
 
 """
 function sparse_matrix_form(C::CombinatorialCode)
-    Is = vcat([fill(k,length(c)) for (k,c) in enumerate(C.words)]...)
-    Js = vcat(map(collect,C.words)...)
-    return sparse(Is, Js, true)
+    V = sort!(collect(vertices(C)))
+    columns = Dict(v => i for (i, v) in enumerate(V))
+    Is = Int[]
+    Js = Int[]
+    for (i, word) in enumerate(C.words), v in word
+        push!(Is, i)
+        push!(Js, columns[v])
+    end
+    return sparse(Is, Js, fill(true, length(Is)), length(C), length(V))
 end
 
 """

@@ -22,9 +22,17 @@ Simplicial homology uses the bundled Perseus 4 executable, which is provided
 for x86-64 systems. On another architecture, compile a compatible Perseus 4
 executable and set `SIMPLICIAL_PERSEUS` to its absolute path before starting
 Julia. Perseus 6 uses a different input format and is not a drop-in replacement.
-The separate PHAT interfaces also rely on bundled x86-64 libraries and have not
-been ported to ARM. `PlotBettiCurves` relies on an undeclared Plotly interface
-and is not currently supported.
+The separate PHAT interfaces also rely on bundled x86-64 libraries. On other
+architectures `SIMPLICIAL_PHAT` can point to a compatible PHAT shared library
+built from the included source. For example, on Linux, from the checkout root:
+
+```sh
+c++ -std=c++11 -O2 -shared -fPIC src/HomologyComputations/phat/src/interface_with_julia.cpp -o /tmp/simplicial-phat.so
+export SIMPLICIAL_PHAT=/tmp/simplicial-phat.so
+```
+
+`PlotBettiCurves` relies on an undeclared Plotly
+interface and is not currently supported.
  
 
 Installing this package is accomplished by

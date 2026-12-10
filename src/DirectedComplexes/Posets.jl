@@ -36,6 +36,7 @@ function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
     negativesigns[i] = []
   end
   Nelements = ones(Int,Ndimensions);
+  maxdim < 0 && return GradedPoset(dimensions, maxdim, Nelements, boundaries, negativesigns)
 # set everything for the 0-dimensional things
   Nelements[2] = length(D.vertices);    
   negativesigns[2] =  (VERSION < v"0.7.0")  ?   Array{BitArray,1}(Nelements[2]) :   Array{BitArray,1}(undef, Nelements[2]); 
@@ -44,7 +45,6 @@ function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
     negativesigns[2][i] = falses(1);
     boundaries[2][i] = ones(Int,1);
   end
- dim = D.dimensions[end];
  previoussequences =    (VERSION < v"0.7.0")  ?    Array{Array{Int,1},1}(length(D.vertices))  :   Array{Array{Int,1},1}(undef,  length(D.vertices))    
  vert = sort(collect(D.vertices))
  for i = 1:length(D.vertices);
@@ -146,16 +146,11 @@ maximaldimension is an optional parameter to restrict the maximal possible dimen
 """
 function BettiNumbers(D::DirectedComplex, maximaldimension=Inf)::Vector{Int}
 
- if (maximaldimension == Inf) || (maximaldimension == D.dim)
-    maxdim = D.dim;
- elseif maximaldimension > D.dim
-    error("maximaldimension ($maximaldimension) exceeds the dimension of the directed complex ($D.dim) ")
- else
-    maxdim = maximaldimension + 1 # if we want first k BettiNumbers of D, we need k+1-skeleton of D
- end
- P =GradedPoset(D, maxdim);
- beta = zeros(Int,maxdim+1);
-return PHAT_BettiNumbers(D);
+    D.dim < 0 && return Int[]
+    maxdim = maximaldimension == Inf ? D.dim : maximaldimension
+    maxdim isa Integer && 0 <= maxdim <= D.dim || throw(ArgumentError("Invalid homology dimension"))
+    skeleton_dim = min(D.dim, maxdim + 1)
+    return PHAT_BettiNumbers(D, skeleton_dim)[1:maxdim+1]
 end
 
 

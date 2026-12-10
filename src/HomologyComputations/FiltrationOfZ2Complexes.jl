@@ -33,8 +33,8 @@ struct FiltrationOfZ2Complexes
 
     function FiltrationOfZ2Complexes(FD::FiltrationOfDirectedComplexes, maxdim=-1);
 
-      if isempty(FD.faces)
-        return   new(Array{Int,1}(0), -2, 0, Array{Array{Int,1},1}(), Array{Int,1}(),0);
+      if all(isempty, FD.faces)
+        return new(Int[], -2, Vector{Int}[], Int[], 0);
       end
       if maxdim == -1
         dim = maximum(FD.dimensions)
@@ -66,6 +66,7 @@ struct FiltrationOfZ2Complexes
       # that's some real bad coding happening here
       for j in 1:length(sorted_faces)
         facet = sorted_faces[j]
+        isempty(facet) && continue
         max_len = min(length(facet)-1, dim+1)
         for len in 1:max_len
           for boundary in Combinatorics.combinations(facet, len)
@@ -111,42 +112,12 @@ function SkeletonOfFiltration(Fz::FiltrationOfZ2Complexes, level)::FiltrationOfZ
 Returns the skelton of of the specified level (i.e. only facets whose dimension is at most equal to the level  )
 """
 function SkeletonOfFiltration(Fz::FiltrationOfZ2Complexes, level)::FiltrationOfZ2Complexes;
-  if level == Fz.dim
-    return Fz
-  elseif (level < 0) && (level > Fz.dim)
-    error("Level is out of bounds")
-  end
-
-  dimensions = Fz.dimensions
-  birth = Fz.birth
-  boundaries = Fz.boundaries
-
-  cur_face = 1
-  cur_len = length(dimensions)
-
-  while cur_face <= cur_len
-    if dimensions[cur_face] <= level
-      cur_face += 1
-    else #need to carefully remove the i'th facet..
-      deleteat!(dimensions, cur_face)
-      deleteat!(birth, cur_face)
-      deleteat!(boundaries, cur_face)
-      for j in 1:length(boundaries)
-        # delete mentions of the face we're removing
-        cur_face_ind = findfirst(boundaries[j], cur_face)
-        if cur_face_ind > 0
-          deleteat!(boundaries[j], cur_face_ind)
-        end
-        #adjust the indicies for later faces (since we shifted the indexing when we deleted the face)
-        if !isempty(boundaries[j])
-          boundaries[j] = [x -> x - 1 for x in boundaries[j] if x > cur_face]
-        end
-
-        cur_len -= 1
-      end
-    end
-  end
- return FiltrationOfZ2Complexes(dimensions, level, boundaries, birth, maximum(birth))
+  level == Fz.dim && return Fz
+  0 <= level < Fz.dim || throw(ArgumentError("Skeleton dimension out of bounds"))
+  keep = Fz.dimensions .<= level
+  new_indices = cumsum(keep)
+  boundaries = [new_indices[boundary] for boundary in Fz.boundaries[keep]]
+  return FiltrationOfZ2Complexes(Fz.dimensions[keep], level, boundaries, Fz.birth[keep], Fz.depth)
 end
 
 
