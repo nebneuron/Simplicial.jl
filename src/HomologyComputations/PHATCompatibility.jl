@@ -1,0 +1,44 @@
+# Compatibility for the exported, one-based PHAT cell-array format. All
+# reduction is performed by the same OAT backend as PersistenceIntervals.
+PHAT_BettiNumbers(D::DirectedComplex) = BettiNumbers(D)
+
+function _complex_from_phat(n::UInt64, A::Matrix{Int64})
+    dimensions = Int[]
+    boundaries = Vector{Int}[]
+    pos = 1
+    for cell in 1:n
+        pos + 1 <= length(A) && A[pos] == cell || throw(ArgumentError("invalid PHAT cell header"))
+        push!(dimensions, A[pos+1])
+        stop = findnext(==(-1), vec(A), pos+2)
+        isnothing(stop) && throw(ArgumentError("unterminated PHAT boundary list"))
+        push!(boundaries, A[pos+2:stop-1])
+        pos = stop+1
+    end
+    pos == length(A)+1 || throw(ArgumentError("extra PHAT cells or entries"))
+    return FiltrationOfZ2Complexes(dimensions, maximum(dimensions; init=-2), boundaries,
+                                  collect(1:length(dimensions)), length(dimensions))
+end
+
+function phat_compute_betti_numbers(n::UInt64, dimension::UInt64, A::Matrix{Int64})
+    F = _complex_from_phat(n, A)
+    dimension >= F.dim || throw(ArgumentError("dimension smaller than maximum cell dimension"))
+    pairs = _oat_pairs(F, F.dim)
+    betti = zeros(Int, Int(dimension)+1)
+    for i in eachindex(pairs)
+        iszero(pairs[i]) && (betti[F.dimensions[i]+1] += 1)
+    end
+    return betti
+end
+
+function compute_PersistenceIntervals_Of_PHAT_array(n::UInt64, capacity::UInt64, A::Matrix{Int64})
+    capacity == n+1 || throw(ArgumentError("expected a result length of n+1"))
+    F = _complex_from_phat(n, A)
+    pairs = _oat_pairs(F, F.dim)
+    result = Int[]
+    for (i, death) in enumerate(pairs)
+        death > 0 && append!(result, (i, death))
+    end
+    push!(result, -1)
+    append!(result, findall(iszero, pairs))
+    return result
+end
