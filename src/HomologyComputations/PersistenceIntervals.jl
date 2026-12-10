@@ -15,10 +15,23 @@ function _homology_dimension(maxdim, highest)
     return Int(maxdim)
 end
 
+# Both generator filtration types are mutable, including their cached dimensions.
+function _generator_dimension(F)
+    length(F.faces) == length(F.birth) == length(F.dimensions) ||
+        throw(ArgumentError("faces, births and dimensions differ in length"))
+    highest = -2
+    for (i, face) in enumerate(F.faces)
+        d = length(face) - 1
+        F.dimensions[i] == d ||
+            throw(ArgumentError("stored dimension of generator $i is $(F.dimensions[i]), expected $d"))
+        highest = max(highest, d)
+    end
+    return highest
+end
+
 # Generate only the requested skeleton. For ordered simplices each face is a
 # subsequence. Opposite vertex orders therefore remain distinct cells.
 function _face_complex(F, celldim::Int)
-    length(F.faces) == length(F.birth) || throw(ArgumentError("faces and births differ in length"))
     first_birth = Dict{Tuple{Vararg{Int}},Int}()
     for (facet, t) in zip(F.faces, F.birth)
         if F isa FiltrationOfSimplicialComplexes && t < 1
@@ -49,10 +62,10 @@ function _face_complex(F, celldim::Int)
 end
 
 function FiltrationOfZ2Complexes(F::FiltrationOfDirectedComplexes, maxdim=-1)
-    if all(isempty, F.faces)
+    highest = _generator_dimension(F)
+    if highest < 0
         return FiltrationOfZ2Complexes(Int[], -2, Vector{Int}[], Int[], 0)
     end
-    highest = maximum(F.dimensions; init=-2)
     maxdim == -1 && return _face_complex(F, highest)
     (maxdim isa Integer && 0 <= maxdim <= highest) || throw(ArgumentError("maxdim out of bounds"))
     return _face_complex(F, Int(maxdim))
@@ -118,12 +131,12 @@ function _intervals(F::FiltrationOfZ2Complexes, maxdim::Int, empty_columns::Int)
 end
 
 function PersistenceIntervals(F::FiltrationOfSimplicialComplexes, maxdim=Inf, baseFileName::String="Temp")::PersistenceIntervalsType
-    d = _homology_dimension(maxdim, maximum(F.dimensions; init=-2))
+    d = _homology_dimension(maxdim, _generator_dimension(F))
     return _intervals(_face_complex(F, d+1), d, 0)
 end
 
 function PersistenceIntervals(F::FiltrationOfDirectedComplexes, maxdim=Inf)::PersistenceIntervalsType
-    d = _homology_dimension(maxdim, maximum(F.dimensions; init=-2))
+    d = _homology_dimension(maxdim, _generator_dimension(F))
     return _intervals(_face_complex(F, d+1), d, 2)
 end
 

@@ -183,3 +183,22 @@ end
     @test_throws ArgumentError PersistenceIntervals(chain(t+1, t+2))
     @test_throws ArgumentError PersistenceIntervals(chain(t, typemax(Int)))
 end
+
+@testset "Mutable filtration generator dimensions" begin
+    directed = FiltrationOfDirectedComplexes(DirectedCodeword.([[1,2],[2,1]]), [1,2])
+    simplicial = FiltrationOfSimplicialComplexes(CodeWord.([[1,2],[2,3],[1,3]]), [1,1,2])
+    for F in (directed, simplicial)
+        @test PersistenceIntervals(F)[2] == [2.0 Inf]
+        F.dimensions .= 0
+        @test_throws ArgumentError PersistenceIntervals(F)
+        @test_throws ArgumentError PersistenceIntervals(F, 0)
+        F.dimensions .= 1
+        @test PersistenceIntervals(F)[2] == [2.0 Inf]
+        pop!(F.dimensions)
+        @test_throws ArgumentError PersistenceIntervals(F)
+    end
+    @test_throws ArgumentError FiltrationOfZ2Complexes(directed, 0)
+    empty_directed = FiltrationOfDirectedComplexes(DirectedCodeword[], Int[])
+    push!(empty_directed.dimensions, 0)
+    @test_throws ArgumentError FiltrationOfZ2Complexes(empty_directed)
+end
