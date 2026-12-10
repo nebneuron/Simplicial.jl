@@ -94,10 +94,10 @@ D=DirectedComplex(Δ) ;
 Note that here we do not check Δ for sanity
 """
 function DirectedComplex(Δ::SimplicialComplex)::DirectedComplex
-        if isvoid(Δ) ; return DirectedComplex(Array{DirectedCodeword}([]))
-        else
-        new(map(σ-> TheIntegerType.(sort(collect(σ))),Δ.facets), Δ.dimensions, Δ.dim, Δ.Nwords, Δ.vertices)
-        end
+    isvoid(Δ) && return DirectedComplex(DirectedCodeword[])
+    words = DirectedCodeword[sort!(collect(face)) for face in Δ.facets]
+    # An ambient label outside every facet is not a directed zero-cell.
+    return new(words, copy(Δ.dimensions), Δ.dim, Δ.Nwords, CodeWord(Iterators.flatten(words)))
 end
 end
 

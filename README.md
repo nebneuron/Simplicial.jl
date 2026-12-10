@@ -29,7 +29,7 @@ F = FiltrationOfDirectedComplexes(DirectedCodeword.([[1,2], [2,1]]), [2,7])
 PersistenceIntervals(F)  # H₀ = [2, ∞), H₁ = [7, ∞)
 ```
 
-Each interval is half-open. `Intervals2Bettis` now excludes a class at its death step, when the filling cell has entered the filtration. Degree-zero homology is unreduced. For finite complexes over this field the cohomology and homology dimensions agree. These APIs return ranks and interval endpoints. The signed boundary operators and real combinatorial Laplacians retain their original coefficient conventions.
+The interval matrices hold Float64 values. An integer endpoint that cannot be represented exactly raises an error. Each interval is half-open. `Intervals2Bettis` now excludes a class at its death step, when the filling cell has entered the filtration. Degree-zero homology is unreduced. For finite complexes over this field the cohomology and homology dimensions agree. These APIs return ranks and interval endpoints. The signed boundary operators and real combinatorial Laplacians retain their original coefficient conventions.
 
 The positional `baseFileName` argument remains accepted for existing calls. The native backend operates in memory. The exported PHAT cell-array helpers still accept one-based input IDs. The raw pair helper returns one-based IDs by default, as the bundled May 2018 PHAT library did. Pass `indexbase=0` for the source-built PHAT convention. Native development instructions are in [native/README.md](native/README.md).
 

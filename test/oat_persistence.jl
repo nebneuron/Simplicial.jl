@@ -156,3 +156,30 @@ end
         @test BettiNumbers(D) == cohomology
     end
 end
+
+@testset "Directed vertices and empty skeleta" begin
+    K = SimplicialComplex([[1,2]], [1,2,9])
+    D = DirectedComplex(K)
+    @test vertices(K) == Set([1,2,9])
+    @test D.vertices == Set([1,2])
+    @test GradedPoset(D).Nelements == [1,2,1]
+    @test BettiNumbers(K) == BettiNumbers(D) == BettiNumbers_naive_method(D) == [1,0]
+    @test [size(L,1) - rank(Matrix(L)) for L in Laplacians(D)] == [1,0]
+
+    for F in (FiltrationOfDirectedComplexes(DirectedCodeword[], Int[]),
+              FiltrationOfDirectedComplexes(DirectedCodeword[[]], [7])), d in (-1, 0, 2)
+        Z = FiltrationOfZ2Complexes(F, d)
+        @test (Z.dim, Z.depth) == (-2, 0)
+        @test isempty(Z.dimensions) && isempty(Z.boundaries) && isempty(Z.birth)
+        @test isempty(PersistenceIntervals(Z))
+    end
+end
+
+@testset "Representable interval endpoints" begin
+    t = 2^53
+    chain(birth, death) = FiltrationOfZ2Complexes([0,1], 1, [Int[],[1]], [birth,death], death)
+    @test PersistenceIntervals(chain(t, t+2))[1] == [Float64(t) Float64(t+2)]
+    @test_throws ArgumentError PersistenceIntervals(chain(t, t+1))
+    @test_throws ArgumentError PersistenceIntervals(chain(t+1, t+2))
+    @test_throws ArgumentError PersistenceIntervals(chain(t, typemax(Int)))
+end

@@ -49,6 +49,9 @@ function _face_complex(F, celldim::Int)
 end
 
 function FiltrationOfZ2Complexes(F::FiltrationOfDirectedComplexes, maxdim=-1)
+    if all(isempty, F.faces)
+        return FiltrationOfZ2Complexes(Int[], -2, Vector{Int}[], Int[], 0)
+    end
     highest = maximum(F.dimensions; init=-2)
     maxdim == -1 && return _face_complex(F, highest)
     (maxdim isa Integer && 0 <= maxdim <= highest) || throw(ArgumentError("maxdim out of bounds"))
@@ -88,6 +91,13 @@ function _oat_pairs(F::FiltrationOfZ2Complexes, maxdim::Int)
     return partners
 end
 
+function _interval_endpoint(time::Int)
+    value = Float64(time)
+    # Julia compares floats to integers exactly, including near typemax(Int).
+    value == time || throw(ArgumentError("interval endpoint $time cannot be represented exactly as Float64"))
+    return value
+end
+
 function _intervals(F::FiltrationOfZ2Complexes, maxdim::Int, empty_columns::Int)
     pairs = _oat_pairs(F, maxdim)
     isempty(pairs) && return PersistenceIntervalsType()
@@ -102,7 +112,8 @@ function _intervals(F::FiltrationOfZ2Complexes, maxdim::Int, empty_columns::Int)
     return map(bars) do group
         isempty(group) && return zeros(0, empty_columns)
         sort!(group, by=b -> (b[1], isnothing(b[2]), something(b[2], 0)))
-        hcat(Float64[first(b) for b in group], Float64[something(last(b), Inf) for b in group])
+        hcat([_interval_endpoint(birth) for (birth, _) in group],
+             [isnothing(death) ? Inf : _interval_endpoint(death) for (_, death) in group])
     end
 end
 
