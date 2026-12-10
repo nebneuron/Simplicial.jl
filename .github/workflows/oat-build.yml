@@ -1,0 +1,36 @@
+name: OAT cross-platform artifacts
+on:
+  push:
+    branches: [oat-packaging]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-apple-darwin, aarch64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.10'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.91.1'
+      - name: Install BinaryBuilder
+        run: julia --project=native/binarybuilder -e 'using Pkg; Pkg.add("BinaryBuilder")'
+      - name: Fetch and vendor locked Rust sources
+        run: bash native/binarybuilder/prepare.sh
+      - name: Build and audit
+        env:
+          BINARYBUILDER_RUNNER: privileged
+        working-directory: native/binarybuilder
+        run: julia --project=. build_tarballs.jl --verbose ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oat-build-${{ matrix.target }}
+          path: native/binarybuilder/products/*.tar.gz
+          if-no-files-found: error
