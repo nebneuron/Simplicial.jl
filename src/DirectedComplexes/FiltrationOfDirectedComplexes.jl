@@ -15,7 +15,7 @@ mutable struct FiltrationOfDirectedComplexes
    function FiltrationOfDirectedComplexes(faces::Array{DirectedCodeword,1},birth::Array{Int,1},vertices::CodeWord)
     if length(birth) != length(faces) ; error("the lengths of birth and faces arrays should be equal")
     end
-    new(faces,map(x->length(x)-1,faces),maximum(birth),birth,vertices)
+    new(faces,map(x->length(x)-1,faces),maximum(birth; init=0),birth,vertices)
   end # of the dumb costructor function of FiltrationOfSimplicialComplexes
 
 """
@@ -28,7 +28,8 @@ function FiltrationOfDirectedComplexes(ListOfFaces::Array{DirectedCodeword,1}, b
 # If so then return the void complex with a bunch of empty fields
     Nfaces=length(ListOfFaces)
     if isempty(ListOfFaces)
-      new(Array{DirectedCodeword}(0), Array{Int}(0), 0, Array{Int}(0), CodeWord([]));
+      isempty(births) || error("The list of faces needs to be of the same length as the list of births")
+      new(DirectedCodeword[], Int[], 0, Int[], CodeWord());
     else
       # The length of ListOfFaces and that of births being different is not allowed.
       if Nfaces != length(births)
@@ -51,7 +52,7 @@ function FiltrationOfDirectedComplexes(ListOfFaces::Array{DirectedCodeword,1}, b
         FaceBirthpush!(faces, birth, SortFaceBirth[i,2], SortFaceBirth[i,1])
       end
       dimensions = [length(faces[i])-1 for i = 1:length(faces)] # collect all the dimensions
-      vertices = CodeWord(union((faces[i]  for i=1:length(faces)))[1]) # collect all the vertex numbers
+      vertices = CodeWord(Iterators.flatten(faces)) # collect all the vertex numbers
       new(faces,dimensions,birth[end],birth,vertices)
     end
   end
@@ -62,9 +63,9 @@ function FiltrationOfDirectedComplexes(K::DirectedComplex)::FiltrationOfDirected
     Usage: TrivialFiltration = FiltrationOfDirectedComplexes(K);
 """
   F = FiltrationOfDirectedComplexes(Array{DirectedCodeword, 1}([]),Array{Int,1}([])); # create empty filtration
-  F.faces = K.facets;
-  F.dimensions = K.dimensions;
-  F.vertices = K.vertices;
+  F.faces = copy(K.facets);
+  F.dimensions = copy(K.dimensions);
+  F.vertices = copy(K.vertices);
   F.depth = 1;
   F.birth = ones(Int, length(K.facets))
   return F;
@@ -107,7 +108,7 @@ function FaceBirthpush!(ListOfFaces::Array{DirectedCodeword,1}, births::Array{In
     Nfaces=length(ListOfFaces)
     if Nfaces != length(births) # ListOfFaces should have the same length as births.
         error("List of faces and births do not have the same length.")
-    elseif (AssignedBirth<births[end]) # Assigned birth should be greater than or equal to the last birth.
+    elseif !isempty(births) && (AssignedBirth<births[end]) # Assigned birth should be greater than or equal to the last birth.
         error("Assigned birth should be greater than or equal to last birth.")
     elseif isempty(AddedFace)  # If nothing added, return the orignal input.
          return false

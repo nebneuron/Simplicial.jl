@@ -1,8 +1,6 @@
 # Package Simplicial
 
-| **Stable** | **Latest** |
-|:----------:|:----------:|
-| [![](https://img.shields.io/badge/docs-stable-blue.svg)](https://nebneuron.github.io/Simplicial.jl/stable) [![Build Status](https://travis-ci.org/nebneuron/Simplicial.jl.svg?branch=master)](https://travis-ci.org/nebneuron/Simplicial.jl) | [![](https://img.shields.io/badge/docs-latest-blue.svg)](https://nebneuron.github.io/Simplicial.jl/latest) [![Build Status](https://travis-ci.org/nebneuron/Simplicial.jl.svg?branch=v0.1)](https://travis-ci.org/nebneuron/Simplicial.jl)
+[Documentation](https://nebneuron.github.io/Simplicial.jl/latest)
 
 This package provides data structures and algorithms for combinatorial topology. Currently, it can handle filtered simplicial complexes, directed complexes, and combinatorial codes. The package is written in [Julia](http://julialang.org).  The long-term goal of this project is to be a *"swiss-knife"*  for manipulating (*very* *large*) combinatorial structures, with an eye towards topological data analysis.
 
@@ -17,7 +15,24 @@ This package interfaces with existing TDA software for homology computations. Cu
 
 # Installation:
 
- The current version of `Simplicial` requires Julia 1.0 or higher. 
+This version requires Julia 1.10 or higher and uses Graphs.jl in place of
+LightGraphs.jl. The CI configuration tests Julia 1.10 (LTS) and current Julia.
+
+Simplicial homology uses the bundled Perseus 4 executable, which is provided
+for x86-64 systems. On another architecture, compile a compatible Perseus 4
+executable and set `SIMPLICIAL_PERSEUS` to its absolute path before starting
+Julia. Perseus 6 uses a different input format and is not a drop-in replacement.
+The separate PHAT interfaces also rely on bundled x86-64 libraries. On other
+architectures `SIMPLICIAL_PHAT` can point to a compatible PHAT shared library
+built from the included source. For example, on Linux, from the checkout root:
+
+```sh
+c++ -std=c++11 -O2 -shared -fPIC src/HomologyComputations/phat/src/interface_with_julia.cpp -o /tmp/simplicial-phat.so
+export SIMPLICIAL_PHAT=/tmp/simplicial-phat.so
+```
+
+`PlotBettiCurves` relies on an undeclared Plotly
+interface and is not currently supported.
  
 
 Installing this package is accomplished by

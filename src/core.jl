@@ -80,13 +80,13 @@ abstract type AbstractFiniteSetCollection{T<:Integer} end
     matrix_form(collection)
 
 A `BitMatrix` with one row for every element of `collection`. Each row is a
-logical index to the array `collect(vertices(C))`.
+logical index to the sorted vertex set `sort(collect(vertices(C)))`.
 """
 function matrix_form(C::AbstractFiniteSetCollection)
-    V = collect(vertices(C))
+    V = sort!(collect(vertices(C)))
     M = falses(length(C), length(V))
     for (i,c) in enumerate(C)
-        M[i,indexin(collect(c), V)] = true
+        M[i,indexin(collect(c), V)] .= true
     end
     return M
 end
@@ -111,7 +111,7 @@ isirrelevant(C::AbstractFiniteSetCollection) = length(C) == 1 && [] in C
 
 # iterating over a collection C, as in a loop "for c in C ...", should yield Set{T}s, where
 # T is the vertex type of C.
-eltype(::Type{AbstractFiniteSetCollection{T}}) where T = Set{T}
+eltype(::Type{<:AbstractFiniteSetCollection{T}}) where T = Set{T}
 
 """
     MaximalSetIterator{T<:AbstractFiniteSetCollection}

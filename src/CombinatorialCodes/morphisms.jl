@@ -92,7 +92,7 @@ function simplexmap(C; check_complete=true, check_max=true)
         i_2 = setdiff(1:n, C_max) # vertices that don't appear at all T_i = Tk(2)
         i_1 = setdiff(C_max, C_min) # these vertices get T_i = Tk(1)
 
-        T = Vector{Vector{Int}}(n)
+        T = Vector{Vector{Int}}(undef, n)
         for i = 1:n
             if i in i_2
                 T[i] = [2]

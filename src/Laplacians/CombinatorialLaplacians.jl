@@ -17,7 +17,7 @@ The combinatorial Laplaciansare computed for *non-reduced" (co-) homology operat
 function Laplacians(P::GradedPoset)::Array{SparseMatrixCSC{Int64,Int64},1}
 if  P.dim<=0; error("This function can only handle complexes of dimension d>=1");end
 ∂=[BoundaryOperator(P,k) for k=1:P.dim]; # The operator   ∂[k] maps C_k -> C_{k-1}
-Laps=typeof(∂)(P.dim+1);
+Laps=typeof(∂)(undef, P.dim+1);
 Laps[1]=∂[1]*∂[1]'; # the laplacian at C^0. This coinsides with the "classical" graph Laplacian
 for d=1:P.dim-1;
     # Here Laps[d+1] is the laplacian on C^d

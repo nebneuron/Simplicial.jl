@@ -10,7 +10,7 @@ mutable struct FiltrationOfSimplicialComplexes
   # This function makes the filtration of simplicial complexes, assuming that the variables that were passed are 'sane' i.e. the redundancy of facets was already eliminated
   Nfaces=length(faces);
   if length(birth)!=Nfaces error("wrond data passed to FiltrationOfSimplicialComplexes") end
-  depth=maximum(birth);
+  depth=maximum(birth; init=0);
   dimensions=map(x->length(x)-1,faces);
   new(faces,dimensions,depth,birth,vertices)
 end # of the dumb costructor function of FiltrationOfSimplicialComplexes
@@ -61,7 +61,7 @@ function FiltrationOfSimplicialComplexes(K::SimplicialComplex)::FiltrationOfSimp
 
 """
 F=FiltrationOfSimplicialComplexes(Array{CodeWord, 1}([]),Array{Int,1}([])); # create empty filtration
-F.faces=K.facets; F.dimensions=K.dimensions;  F.vertices=K.vertices;
+F.faces=copy(K.facets); F.dimensions=copy(K.dimensions); F.vertices=copy(K.vertices);
 F.depth=1; F.birth=ones(Int, length(K.facets))
 return F;
 end
@@ -76,12 +76,14 @@ end
 ## Its input are (1) a Fil of SC, (2) a face to be added, and (3) the birth that the face is being added at.
 ## Its output is the resulting Fil of SC.
 function push!(F::FiltrationOfSimplicialComplexes, FaceAdded::CodeWord, birth::Int)
-    ListOfFaces=F.faces
-    births=F.birth
-    AddedFace=FaceAdded
-    AssignedBirth=birth
-    FaceBirthpush!(ListOfFaces,births,AddedFace,AssignedBirth)
-    return FiltrationOfSimplicialComplexes(ListOfFaces,births)
+    n = length(F.faces)
+    FaceBirthpush!(F.faces, F.birth, FaceAdded, birth)
+    if length(F.faces) > n
+        push!(F.dimensions, length(FaceAdded) - 1)
+        union!(F.vertices, FaceAdded)
+        F.depth = birth
+    end
+    return F
 end
 
 
@@ -124,7 +126,7 @@ function Sample(S::FiltrationOfSimplicialComplexes, DepthsOfSampling::Array{Int,
         end
     end
     # collect the new faces according to the new birth times
-    NewFaces=Any[S.faces[k] for k=1:length(NewBirth)]
+    NewFaces=S.faces[1:length(NewBirth)]
     # Construct the desired T
     T=FiltrationOfSimplicialComplexes(NewFaces,NewBirth)
     return T
@@ -147,9 +149,9 @@ end
 function FaceBirthpush!(ListOfFaces::Array{CodeWord,1},births::Array{Int,1},AddedFace::CodeWord,AssignedBirth::Int)
     if length(ListOfFaces)!=length(births) # ListOfFaces should have the same length as births.
         error("List of faces and births do not have the same length.")
-    elseif (AssignedBirth<births[length(births)]) # Assigned birth should be greater than or equal to the last birth.
+    elseif !isempty(births) && AssignedBirth < last(births) # Assigned birth should be greater than or equal to the last birth.
         error("Assigned birth should be greater than or equal to last birth.")
-    elseif AddedFace==Int[] # If nothing added, return the orignal input.
+    elseif isempty(AddedFace) # If nothing added, return the orignal input.
         return (ListOfFaces, births)
     else # dealing with the normal case
         j=1 # j as an iteration indicator, representing the jth CodeWord in ListOfFaces

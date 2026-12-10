@@ -84,12 +84,12 @@ mutable struct CombinatorialCode{T} <: AbstractCombinatorialCode{T}
     end
 end
 # preprocess the data to determine the type of vertices to use
-function CombinatorialCode(itr, V=unique(union(itr...)))
+function CombinatorialCode(itr, V=isempty(itr) ? Int[] : unique(union(itr...)))
     #TODO the extra `unique` in the method signature ensures that empty arrays (which
     #default to type `Array{Any,1}`) get ignored in determining the element type for `V`.
     #This is a quick hack for now; this should be handled more elegantly (and efficiently)
     #in the future. See also SimplicialComplex(itr, V)
-    T = isempty(V) ? TheIntegerType : eltype(V)
+    T = isempty(V) ? TheIntegerType : promote_type(map(typeof, collect(V))...)
     CombinatorialCode{T}(Set{T}.(collect(itr)), Set{T}(V))
 end
 function CombinatorialCode(B::AbstractMatrix{Bool}; order="rows")
@@ -212,6 +212,7 @@ end
 A `BitMatrix` representation of a code, with rows as codewords.
 Order of returned codewords matches that in `C.words`; assuming no one has been messing
 around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
+Columns correspond to the sorted vertex set, including unused vertices.
 """
 function matrix_form(C::CombinatorialCode)::BitArray{2}
     if  VERSION>= v"0.7.0" || C.Nwords<2
@@ -237,9 +238,15 @@ around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
 
 """
 function sparse_matrix_form(C::CombinatorialCode)
-    Is = vcat([fill(k,length(c)) for (k,c) in enumerate(C.words)]...)
-    Js = vcat(map(collect,C.words)...)
-    return sparse(Is, Js, true)
+    V = sort!(collect(vertices(C)))
+    columns = Dict(v => i for (i, v) in enumerate(V))
+    Is = Int[]
+    Js = Int[]
+    for (i, word) in enumerate(C.words), v in word
+        push!(Is, i)
+        push!(Js, columns[v])
+    end
+    return sparse(Is, Js, fill(true, length(Is)), length(C), length(V))
 end
 
 """

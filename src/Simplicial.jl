@@ -1,6 +1,6 @@
 __precompile__(true)
 module Simplicial
-using Combinatorics, LightGraphs
+using Combinatorics, Graphs
 
 # used in package
 import IterTools: chain, distinct, product, subsets

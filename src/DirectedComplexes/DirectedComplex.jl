@@ -57,7 +57,7 @@ mutable struct DirectedComplex
 "This is the constructor for the DirectedComplex type."
      function DirectedComplex(ListOfSequences::Array{DirectedCodeword,1})
              if isempty(ListOfSequences)||(ListOfSequences==Any[]) # This is the case of the void (or null) Complex
-                 new(Array{DirectedCodeword}(0),Array{Int}(0),-2,0,emptyset)
+                 new(DirectedCodeword[], Int[], -2, 0, CodeWord())
              elseif ListOfSequences==[DirectedCodeword([])]  #  the irrelevant complex with empty vertex set
                  new(ListOfSequences,[-1],-1,1,emptyset)
              else

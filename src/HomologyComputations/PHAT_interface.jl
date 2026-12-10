@@ -1,19 +1,18 @@
-function phat_compute_betti_numbers(number_of_cells::UInt64,dimension::UInt64,A::Array{Int64,2})
-  The_Location_Of_PHAT_Executables=PATHOF_Simplicial*"/HomologyComputations/phat/src"
-    if is_linux()
-         libhandle = Libdl.dlopen(joinpath(The_Location_Of_PHAT_Executables, "interface_with_julia.so"));
-    end
+function phat_library(filename)
+    override = get(ENV, "SIMPLICIAL_PHAT", "")
+    isempty(override) || return override
+    Sys.ARCH == :x86_64 && (Sys.islinux() || Sys.isapple()) ||
+        error("Set SIMPLICIAL_PHAT to the path of a compatible native PHAT library")
+    name = Sys.isapple() ? "macosx-" * filename : filename
+    return joinpath(@__DIR__, "phat", "src", name)
+end
 
-    if is_apple()
-      libhandle = Libdl.dlopen(joinpath(The_Location_Of_PHAT_Executables, "macosx-interface_with_julia.so"));
+function phat_compute_betti_numbers(number_of_cells::UInt64, dimension::UInt64, A::Matrix{Int64})
+    result = zeros(Int64, dimension + 1)
+    Libdl.dlopen(phat_library("interface_with_julia.so")) do library
+        fun = Libdl.dlsym(library, :compute_betti_numbers)
+        ccall(fun, Cvoid, (UInt64, UInt64, Ptr{Int64}, Ptr{Int64}), number_of_cells, dimension, A, result)
     end
-
-    if is_windows()
-        error("Dear Windows OS user. There is no phat interface that has been made to work with julia on windows. Be the first to make it happen :-)")
-    end
-     funhandle = Libdl.dlsym(libhandle, :compute_betti_numbers);
-    result =  zeros(Int64,dimension+1)
-    ccall(funhandle, Void, (UInt64, UInt64, Ref{Int64}, Ref{Int64}), number_of_cells, dimension, A, result)
     return result
 end
 
@@ -24,12 +23,12 @@ end
 Usage: Betti=PHAT_BettiNumbers(D); # here D is a directed complex.
 This function inputs a directed complex and computes the Z_2 homology using the PHAT library
 """
-function PHAT_BettiNumbers(D::DirectedComplex)::Array{Int64,1}
+function PHAT_BettiNumbers(D::DirectedComplex, maxdim=D.dim)::Array{Int64,1}
+         D.dim < 0 && return Int64[]
          print("Computing the poset structure..")
-         P=GradedPoset(D);  print("..done! Now compute the Z_2-homology using the PHAT library..")
+         P=GradedPoset(D, maxdim);  print("..done! Now compute the Z_2-homology using the PHAT library..")
          #### first we compute the array cells
-         Ncells=sum(P.Nelements)-1; maxdim =maximum(P.dimensions);
-         dimensions =zeros(Int,Ncells);
+         Ncells=sum(P.Nelements)-1;
          cells=Array{Int,1}([]); # initialize as empty
          currentcellnumber=0;
       AbsoluteCellNumbers=    (VERSION < v"0.7.0")  ?      Array{Array{Int,1},1}(maxdim+1) :   Array{Array{Int,1},1}(undef, maxdim+1);
@@ -54,7 +53,7 @@ function PHAT_BettiNumbers(D::DirectedComplex)::Array{Int64,1}
          end
          println("..done."); 
          ### finished computing the array cells
-         return phat_compute_betti_numbers(convert(UInt64,Ncells),convert(UInt64,D.dim),reshape(cells, 1,length(cells)))
+         return phat_compute_betti_numbers(convert(UInt64,Ncells),convert(UInt64,maxdim),reshape(cells, 1,length(cells)))
 end
 
 """
@@ -62,22 +61,13 @@ This function plugs the phat executable for julia PHAT interface, written by Paw
 
 """
 function compute_PersistenceIntervals_Of_PHAT_array(number_of_cells::UInt64,dimension::UInt64,A::Array{Int64,2})::Vector{Int}
-############   First, take care of the location of the various executables:
-    The_Location_Of_PHAT_Executables=PATHOF_Simplicial*"/HomologyComputations/phat/src"
-    if is_apple()
-       libhandle = Libdl.dlopen(joinpath(The_Location_Of_PHAT_Executables, "macosx-interface_with_julia_May2018.so"));
-    elseif is_linux()
-          libhandle = Libdl.dlopen(joinpath(The_Location_Of_PHAT_Executables, "interface_with_julia_May2018.so"));
-    elseif is_windows()
-             error("Dear Windows OS user. There is no phat interface that has been made to work with julia on windows.
-             Be the first to make it happen :-)")
+    dimension == number_of_cells + 1 || throw(ArgumentError("PHAT requires one output entry per cell plus a delimiter"))
+    result = zeros(Int64, dimension)
+    Libdl.dlopen(phat_library("interface_with_julia_May2018.so")) do library
+        fun = Libdl.dlsym(library, :compute_persistence_intervals)
+        ccall(fun, Cvoid, (UInt64, UInt64, Ptr{Int64}, Ptr{Int64}), number_of_cells, dimension, A, result)
     end
-  funhandle = Libdl.dlsym(libhandle, :compute_persistence_intervals);
-###########  now we call the phat executable
-         result =  zeros(Int64,dimension)
-         ccall(funhandle, Void, (UInt64, UInt64, Ref{Int64}, Ref{Int64}),
-               number_of_cells, dimension, A, result)
-         return result
+    return result
 end
 
 
@@ -96,56 +86,30 @@ P=PersistenceIntervals(Fz);
 show(P); 
 """
 function PersistenceIntervals(complex::Simplicial.FiltrationOfZ2Complexes)::Simplicial.PersistenceIntervalsType
-result =
-compute_PersistenceIntervals_Of_PHAT_array(convert(UInt64,length(complex.dimensions)),convert(UInt64,length(complex.dimensions)+1),PHATarray(complex));
-# now we translate the sequence numbers to the fitration numbers
-# initialize the empty persistence interval
-PersistenceIntervals=  (VERSION < v"0.7.0") ? PersistenceIntervalsType(complex.dim+1) : PersistenceIntervalsType(undef,complex.dim+1)  
-for d=0:complex.dim;
-    PersistenceIntervals[d+1]= (VERSION < v"0.7.0") ? SingleDimensionPersistenceIntervalsType(0,0) : SingleDimensionPersistenceIntervalsType(undef,0,0) ;
-end
-###
-dimensions_of_intervals=Vector{Int}()
-deathtimes=(VERSION < v"0.7.0") ?  Vector{Float64}(0) :  Vector{Float64}(undef, 0);
-birthtimes=(VERSION < v"0.7.0") ?  Vector{Float64}(0) :  Vector{Float64}(undef, 0);
-  
-i=1; IsInfiniteInterval=false;
-while i<=length(result)
-if (!IsInfiniteInterval)&&(result[i]==-1);
-    IsInfiniteInterval= true;
-    i+=1# skip the -1 to the next
-end
-
-Has_Zero_Length=false;
-
-the_birth_cell=result[i];
-birth_time=Float64(complex.birth[the_birth_cell]);
-
-    if !IsInfiniteInterval
-        death_time=Float64(complex.birth[result[i+1]]);
-        if death_time==birth_time; Has_Zero_Length=true;end
-        i+=1 # skip to the next element in the vector result
-    else
-        death_time=Inf
+    isempty(complex.dimensions) && return PersistenceIntervalsType()
+    ncells = UInt64(length(complex.dimensions))
+    raw = compute_PersistenceIntervals_Of_PHAT_array(ncells, ncells + 1, PHATarray(complex))
+    # The shipped May 2018 binary returns 1-based cell IDs, while the C++ source
+    # returns 0-based IDs. Every cell appears exactly once among the endpoints.
+    offset = 0 in raw ? 1 : 0
+    bars = [Tuple{Float64,Float64}[] for _ in 0:complex.dim]
+    infinite = false
+    i = 1
+    while i <= length(raw)
+        if raw[i] == -1
+            infinite = true
+            i += 1
+            continue
+        end
+        cell = raw[i] + offset
+        birth = complex.birth[cell]
+        death = infinite ? Inf : complex.birth[raw[i+1] + offset]
+        if death != birth
+            push!(bars[complex.dimensions[cell]+1], (birth, death))
+        end
+        i += infinite ? 1 : 2
     end
-
-if !Has_Zero_Length
-push!(dimensions_of_intervals,complex.dimensions[the_birth_cell]);
-push!(birthtimes,birth_time);
-push!(deathtimes,death_time);
-end
-
-i+=1;
-end
-# now we compose the PersistenceIntervals array
-for d=0:complex.dim;
-cycle_indices_in_d=find(dimensions_of_intervals.==d);
-PersistenceIntervals[d+1]=zeros(Float64, length(cycle_indices_in_d), 2);
-for j=1: length(cycle_indices_in_d);
-    PersistenceIntervals[d+1][j,:]=[ birthtimes[cycle_indices_in_d[j]] deathtimes[cycle_indices_in_d[j]]]
-end
-end
-return PersistenceIntervals
+    return [hcat(first.(intervals), last.(intervals)) for intervals in bars]
 end
 
 

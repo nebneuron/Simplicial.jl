@@ -93,6 +93,7 @@ isvoid(K::AbstractSimplicialComplex{T}) where T = isempty(K.facets)
 function length(K::AbstractSimplicialComplex{T}) where T
     ans = 0
     for Fs in combinations(collect(facets(K)))
+        isempty(Fs) && continue
         ans += (-1)^(length(Fs)-1) * 2^length(intersect(Fs...))
     end
     return ans
@@ -121,7 +122,9 @@ function iterate(K::AbstractSimplicialComplex{T}) where T
     all_subsets = map(f -> subsets(collect(f)), facets(K))
     # itr = distinct(chain(all_subsets...))
     itr = distinct(Iterators.flatten(all_subsets))
-    first, state = iterate(itr)
+    initial = iterate(itr)
+    initial === nothing && return nothing
+    first, state = initial
     return (Set{T}(first), (itr, state))
 end
 function iterate(K::AbstractSimplicialComplex{T}, state) where T
@@ -193,13 +196,13 @@ mutable struct SimplicialComplex{T} <: AbstractSimplicialComplex{T}
         end
     end
 end
-function SimplicialComplex(itr, V=unique(union(itr...)))
+function SimplicialComplex(itr, V=isempty(itr) ? Int[] : unique(union(itr...)))
     #TODO the extra `unique` in the method signature ensures that empty arrays (which
     #default to type `Array{Any,1}`) get ignored in determining the element type for `V`.
     #This is a quick hack for now; this should be handled more elegantly (and efficiently)
     #in the future. See also CombinatorialCode(itr, V)
 
-    T = isempty(V) ? TheIntegerType : eltype(V) #default type is "TheIntegerType"
+    T = isempty(V) ? TheIntegerType : promote_type(map(typeof, collect(V))...) #default type is "TheIntegerType"
     SimplicialComplex{T}(Set{T}.(collect(itr)), Set{T}(V))
 end
 

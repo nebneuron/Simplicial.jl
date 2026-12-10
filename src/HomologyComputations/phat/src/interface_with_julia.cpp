@@ -18,6 +18,8 @@
  */
  
  
+#include <cstdint>
+#include <limits>
 #include "../include/phat/compute_persistence_pairs.h"
 
 // main data structure (choice affects performance)
