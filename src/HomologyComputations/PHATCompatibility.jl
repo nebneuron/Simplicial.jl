@@ -34,15 +34,24 @@ function phat_compute_betti_numbers(n::UInt64, dimension::UInt64, A::Matrix{Int6
     return betti
 end
 
-function compute_PersistenceIntervals_Of_PHAT_array(n::UInt64, capacity::UInt64, A::Matrix{Int64})
+"""
+    compute_PersistenceIntervals_Of_PHAT_array(n, capacity, A; indexbase=1)
+
+Return the finite birth/death cell pairs followed by `-1` and the essential
+birth cells. The default one-based IDs match the bundled May 2018 PHAT
+library. Use `indexbase=0` for the format of the source-built PHAT library.
+"""
+function compute_PersistenceIntervals_Of_PHAT_array(n::UInt64, capacity::UInt64, A::Matrix{Int64}; indexbase::Int=1)
+    indexbase in (0,1) || throw(ArgumentError("indexbase must be zero or one"))
+    shift = 1 - indexbase
     capacity == n+1 || throw(ArgumentError("expected a result length of n+1"))
     F = _complex_from_phat(n, A)
     pairs = _oat_pairs(F, F.dim)
     result = Int[]
     for (i, death) in enumerate(pairs)
-        death > 0 && append!(result, (i-1, death-1))
+        death > 0 && append!(result, (i-shift, death-shift))
     end
     push!(result, -1)
-    append!(result, (i-1 for i in findall(iszero, pairs)))
+    append!(result, (i-shift for i in findall(iszero, pairs)))
     return result
 end

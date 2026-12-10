@@ -75,6 +75,7 @@ end
     @test BettiNumbers(rp2) == [1,1,1]
     @test isempty(BettiNumbers(IrrelevantComplex()))
     @test isempty(BettiNumbers(VoidComplex()))
+    @test isempty(PersistenceIntervals(FiltrationOfSimplicialComplexes(VoidComplex()), 2))
 
     F = FiltrationOfSimplicialComplexes(CodeWord.([[-9,4],[-9,4],[4,7],[-9,7],[-9,4,7]]),
                                         [3,1,1,2,4], CodeWord([-9,4,7]))
@@ -101,8 +102,9 @@ end
     A = PHATarray(F)
     @test F.boundaries[5] == [4,3]
     @test phat_compute_betti_numbers(UInt64(5), UInt64(2), A) == [1,0,0]
-    # PHAT takes one-based IDs and historically returns zero-based pair IDs.
-    @test compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(6), A) == [1,2,3,4,-1,0]
+    # Bundled PHAT returned one-based endpoints. A source build returned zero-based IDs.
+    @test compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(6), A) == [2,3,4,5,-1,1]
+    @test compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(6), A; indexbase=0) == [1,2,3,4,-1,0]
     @test_throws ArgumentError compute_PersistenceIntervals_Of_PHAT_array(UInt64(5), UInt64(3), A)
     @test_throws ArgumentError phat_compute_betti_numbers(UInt64(2), UInt64(1), A)
     loop = FiltrationOfDirectedComplexes([DirectedCodeword([1,1])], [2])

@@ -86,6 +86,7 @@ end
 
 function _intervals(F::FiltrationOfZ2Complexes, maxdim::Int, empty_columns::Int)
     pairs = _oat_pairs(F, maxdim)
+    isempty(pairs) && return PersistenceIntervalsType()
     bars = [Tuple{Int,Union{Int,Nothing}}[] for _ in 0:maxdim]
     for (i, p) in enumerate(pairs)
         p < 0 && continue
