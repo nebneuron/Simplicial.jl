@@ -1,25 +1,23 @@
 name: Julia tests
 on:
   push:
+    branches: [master, oat-persistence]
   pull_request:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-15]
         julia-version: ['1.10', '1']
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.julia-version }}
-      - uses: julia-actions/cache@v2
-      - uses: julia-actions/julia-buildpkg@v1
-      - uses: julia-actions/julia-runtest@v1
-      - name: Test source-built PHAT
-        if: matrix.julia-version == '1'
-        run: |
-          c++ -std=c++11 -O2 -fPIC -shared src/HomologyComputations/phat/src/interface_with_julia.cpp -o "$RUNNER_TEMP/simplicial-phat.so"
-          SIMPLICIAL_PHAT="$RUNNER_TEMP/simplicial-phat.so" julia --project=. -e 'using Pkg; Pkg.test()'
+      - name: Clean-depot installation and tests
+        env:
+          JULIA_DEPOT_PATH: ${{ runner.temp }}/julia-depot
+        run: julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'

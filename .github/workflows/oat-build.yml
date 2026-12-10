@@ -1,17 +1,17 @@
 name: OAT cross-platform artifacts
 on:
   push:
-    branches: [oat-packaging]
+    branches: [oat-release-infra]
   workflow_dispatch:
 
 jobs:
-  build:
-    name: build (${{ matrix.target }})
+  linux:
+    name: Linux build (${{ matrix.target }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        target: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-apple-darwin, aarch64-apple-darwin]
+        target: [x86_64-linux-gnu, aarch64-linux-gnu]
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
@@ -33,4 +33,35 @@ jobs:
         with:
           name: oat-build-${{ matrix.target }}
           path: native/binarybuilder/products/*.tar.gz
+          if-no-files-found: error
+  macos:
+    name: macOS build (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.10'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.91.1'
+      - name: Prepare and build OAT bridge
+        run: |
+          bash native/prepare-oat.sh
+          cargo build --manifest-path native/Cargo.toml --release --locked
+          cargo test --manifest-path native/Cargo.toml --release --locked
+      - name: Test Julia against bridge
+        env:
+          SIMPLICIAL_OAT_LIBRARY: ${{ github.workspace }}/native/target/release/libsimplicial_oat.dylib
+        run: julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
+      - name: Package artifact
+        run: julia native/package-artifact.jl native/target/release/libsimplicial_oat.dylib artifact-out https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-63106d1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oat-build-${{ matrix.runner }}
+          path: artifact-out/
           if-no-files-found: error
