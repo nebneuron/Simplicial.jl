@@ -19,6 +19,13 @@ import Pkg
 Pkg.add(url="https://github.com/nebneuron/Simplicial.jl")
 ```
 
+Prebuilt OAT libraries are supplied for Intel and ARM64 macOS, and for
+Intel and ARM64 Linux using glibc. Julia downloads the matching artifact
+automatically; no Python, Rust compiler, or separate homology executable is
+needed. Other platforms, including Linux musl and Windows, do not yet have
+prebuilt artifacts. The repository version is newer than the version currently
+available from Julia's General registry.
+
 ## Homology and persistence
 
 `BettiNumbers` and `PersistenceIntervals` use the Rust Open Applied Topology (OAT) library over the two-element field. Julia selects the native library through its artifact system. Simplicial filtrations use the earliest birth of each face. Directed filtrations preserve vertex order, so adding the edge `[2,1]` after `[1,2]` creates a one-dimensional cycle. Explicit `FiltrationOfZ2Complexes` inputs must have their cells in filtration order with each boundary preceding its coface.
