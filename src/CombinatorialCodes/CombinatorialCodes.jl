@@ -8,14 +8,16 @@ abstract type AbstractCombinatorialCode{T} <: AbstractFiniteSetCollection{T} end
 ################################################################################
 ### Generic implementations of basic operations
 ################################################################################
-### This funcion is broken in Julia 1 please fix!
 function show(io::IO, C::AbstractCombinatorialCode)
-    print(io, "Code on [", maximum(vertices(C)) ,"] with ", length(C), " words")
+    vertex_set = vertices(C)
+    print(io, "Code on [", isempty(vertex_set) ? 0 : maximum(vertex_set), "] with ", length(C), " words")
 end
 function show(io::IO, ::MIME"text/plain", C::AbstractCombinatorialCode)
     println(io, typeof(C))
-    println(io, "  Code on [", maximum(vertices(C)) ,"] with ", length(C), " words")
-    println(io, "  C = {", join(C, ", "), "}")
+    print(io, "  ")
+    show(io, C)
+    println(io)
+    println(io, "  C = {", join((_format_face(word) for word in C), ", "), "}")
 end
 # function show(io::IO, C::AbstractCombinatorialCode)
 #    if !get(io, :compact, false)
@@ -52,8 +54,7 @@ representation  (see [`lessequal_GrRevLex`](@ref)).
 
 Interprets rows of matrix `B` as codewords. Keyword argument `order` is either `"rows"` or
 `"cols"` to specify whether rows of `B` or columns of `B` should be interpreted as
-codewords. Defaults to using `TheIntegerType` for vertices unless `B` is *very* large, in
-which case smalles useable integer type is used.
+codewords. Matrix positions are numbered using `Int`.
 
 """
 mutable struct CombinatorialCode{T} <: AbstractCombinatorialCode{T}
@@ -79,7 +80,7 @@ mutable struct CombinatorialCode{T} <: AbstractCombinatorialCode{T}
             weights = map(length, L)
             # since words are in GrRevLex order, a given set can only be contained in a set later in the list.
             maximal_idx = [all(s -> !issubset(L[i], s), L[i+1:end]) for i = 1:length(L)]
-            new{T}(L, weights, maximum(weights), minimum(weights), length(L), V, find(maximal_idx))
+            new{T}(L, weights, maximum(weights), minimum(weights), length(L), V, findall(maximal_idx))
         end
     end
 end
@@ -117,7 +118,7 @@ vertices(C::CombinatorialCode) = C.vertices
 
 True if `sigma` is a codeword in `C`
 """
-in(sigma, C::CombinatorialCode) = sigma in C.words
+in(sigma, C::CombinatorialCode) = Set(sigma) in C.words
 
 """
     link(code, sigma, tau=[])
@@ -127,12 +128,9 @@ defined by
 
 ``link_{σ,τ}(C) = {ρ ⊆ [n] : ρ ∩ σ = ρ ∩ τ = ∅, ρ ∪ σ ∈ C}``
 """
-function link(C::CombinatorialCode, sigma, tau=[])
-    new_words = filter(c -> issubset(sigma, c) && (isempty(tau) || isempty(intersect(tau, c))), C)
-    if isempty(new_words)
-        println("ERROR!! $sigma is not a sub-codeword, and/or ($sigma,$tau) is a combinatorial relation")
-    end
-    return CombinatorialCode([setdiff(c, sigma) for c in new_words], vertices(C))
+function link(C::CombinatorialCode{T}, sigma, tau=()) where T
+    words = [setdiff(c, sigma) for c in C.words if issubset(sigma, c) && isdisjoint(tau, c)]
+    return CombinatorialCode{T}(words, copy(vertices(C)))
 end
 
 """
@@ -154,27 +152,15 @@ end
 
 In-place version [`add`](@ref). Returns the resulting code.
 """
-function add!(C::CombinatorialCode, sigma)
-    # a || expr is shorthand for if !a; expr; end
-    issubset(sigma, vertices(C)) || throw(DomainError("Can't add codeword: sigma ($sigma) is not a subset of V ($(vertices(C)))"))
-    sigma in C && return C
-    c = CodeWord(sigma)
-    idx = searchsortedlast(C.words, c, lt=lessequal_GrRevLex)
-    # check if c is a maximal codeword
-    is_max = !any(s -> issubset(c, s), C.words) #no existing codeword contains c
-    insert!(C.words, idx, c) # add the word to the list
-    insert!(C.weights, idx, length(c)) # add its weight
-    C.MaximumWeight = max(C.MaximumWeight, length(c)) # update the extrema
-    C.Minimumweight = min(C.Minimumweight, length(c))
-    C.Nwords = C.Nwords + 1 # increment the counter
-    if is_max
-        # if sigma is a maximal codeword, we need to add its index to the list of maximal
-        # words.
-        max_idx = searchsortedlast(a, idx)
-        insert!(a, max_idx, idx)
-    end
-    # the maximal codewords appearing later than sigma in the list have their index shifted
-    C.maximal_idx[C.maximal_idx > idx] += 1 # words that appear later than c got their index shifted by 1.
+add!(C::CombinatorialCode, sigma) = _replace_words!(C, add(C, sigma))
+
+function _replace_words!(C::CombinatorialCode{T}, updated::CombinatorialCode{T}) where T
+    C.words = updated.words
+    C.weights = updated.weights
+    C.MaximumWeight = updated.MaximumWeight
+    C.Minimumweight = updated.Minimumweight
+    C.Nwords = updated.Nwords
+    C.maximal_idx = updated.maximal_idx
     return C
 end
 
@@ -185,14 +171,14 @@ Compute the deletion of `sigma` from `C`. Returns a new `CombinatorialCode` with
 
 The deletion is defined by ``del_τ(C) = {σ ∖ τ : σ ∈ C}``
 """
-del(C::CombinatorialCode, tau) = CombinatorialCode([setdiff(c, tau) for c in C], vertices(C))
+del(C::CombinatorialCode{T}, tau) where T = CombinatorialCode{T}([setdiff(c, tau) for c in C], copy(vertices(C)))
 
 """
     del!(C, tau)
 
 In-place version of `del`. Returns the resulting code.
 """
-del!(C::CombinatorialCode, tau) = _NI("del!(::$(typeof(C)), tau)")
+del!(C::CombinatorialCode, tau) = _replace_words!(C, del(C, tau))
 # function del!(C::CombinatorialCode, tau)
 #     issubset(tau, vertices(C)) && throw(DomainError("Can't delete codeword: tau ($(tau)) is not a subset of V ($(vertices(C)))"))
 #     !any(s -> issubset(tau, s), C) && return C

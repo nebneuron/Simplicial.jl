@@ -22,9 +22,10 @@ end
      return CombinatorialCode(R)
  end
 
+"""Return the code whose only word is empty, on `Nvertices` ambient vertices."""
 function IrrelevantCode(Nvertices::Int=1)
-    C=CombinatorialCode([emptyset],false); C.vertices=CodeWord(collect(1:Nvertices));
-    return C
+    Nvertices >= 0 || throw(ArgumentError("number of vertices must be nonnegative"))
+    return CombinatorialCode([CodeWord()], 1:Nvertices)
 end
 
 
@@ -38,9 +39,8 @@ This function computes the combinatorial codes from the table 1 in the [neural r
     Usage: C=CombinatorialCodeOnThreeNeurons(label)
 """
 function CombinatorialCodeOnThreeNeurons(label::String)::CombinatorialCode
-possible_labels=vcat(["A$x" for x=1:20],["B$x" for x=1:6],["C$x" for x=1:3],["D1"],["E$x" for x=1:4],["F$x" for x=1:3],["G1", "H1","I1"])
-if !in(label,possible_labels);error("unrecognized label=$label");end
-if label=="A1"; C=FullCode(3); end;
+    C = nothing
+if label=="A1"; return FullCode(3); end;
 if label=="A2"; C=CombinatorialCode([emptyset, CodeWord([1]), CodeWord([2]),CodeWord([1,2]),CodeWord([1,3]),CodeWord([1,2,3])] ); end;
 if label=="A16"; C=CombinatorialCode([emptyset,CodeWord([1]), CodeWord([2,3]), CodeWord([1,2,3])] ); end;
 if label=="A17"; C=CombinatorialCode([emptyset,CodeWord([1,2]), CodeWord([1,3]), CodeWord([1,2,3])] ); end;
@@ -54,7 +54,8 @@ if label=="G1" ; C=CombinatorialCode([emptyset, CodeWord([1])] ); end
 if label=="F1" ; C=CombinatorialCode([emptyset, CodeWord([1]), CodeWord([2]),CodeWord([1,2])] ); end
 if label=="F2" ; C=CombinatorialCode([emptyset, CodeWord([1]), CodeWord([1,2])] ); end
 if label=="F3" ; C=CombinatorialCode([emptyset,  CodeWord([1,2])] ); end
-C.vertices=CodeWord([1,2,3]);
+isnothing(C) && throw(ArgumentError("no three-neuron example implemented for label $label"))
+C.vertices=Set{eltype(C.vertices)}(1:3);
 
 return C
 end

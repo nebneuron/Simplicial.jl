@@ -163,4 +163,6 @@ m, T = simplexmap(C)
 
 include("oat_persistence.jl")
 
+include("type_and_api_regressions.jl")
 include("betti_curves.jl")
+include("package_quality.jl")

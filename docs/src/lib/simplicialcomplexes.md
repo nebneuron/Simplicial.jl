@@ -21,5 +21,6 @@ To use these functions, you'll have to call `Simplicial.function_name()`
 Modules = [Simplicial]
 Order = [:constant, :type, :function]
 Private = true
+Public = false
 Pages = ["SimplicialComplex.jl", "SimplicialComplexOperations.jl", "Alexander_dual_function.jl", "ExampleSimplicialComplexes.jl"]
 ```

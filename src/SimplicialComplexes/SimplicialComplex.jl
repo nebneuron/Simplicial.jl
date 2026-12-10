@@ -16,7 +16,7 @@ function show(io::IO, ::MIME"text/plain", K::AbstractSimplicialComplex)
     println(io, typeof(K))
     println(io, "  ", dim(K), "-dimensional simplicial complex on ", length(vertices(K)), " vertices with ", length(facets(K)), " facets")
     println(io, "      V = {", join(sort(collect(vertices(K))), ", "), "}")
-    println(io, "  max K = {", join(collect(facets(K)), ", "), "}")
+    println(io, "  max K = {", join((_format_face(face) for face in facets(K)), ", "), "}")
 end
 # function show(io::IO, K::AbstractSimplicialComplex)
 #            if !get(io, :compact, false)
@@ -99,45 +99,21 @@ function length(K::AbstractSimplicialComplex{T}) where T
     return ans
 end
 
-###### Julia v0.6 iteration interface:
-function start(K::AbstractSimplicialComplex{T}) where T
-    #TODO subsets does not work on sets, so we have to use collect here, and then cast back
-    #to Set{T} in next(). Surely there is a better way to handle this.
-    all_subsets = map(f -> subsets(collect(f)),facets(K))
-    # combinations() does not include the empty set, so we'll add it in below
+Base.IteratorSize(::Type{<:AbstractSimplicialComplex}) = Base.SizeUnknown()
 
-    # Warning! This is grossly inefficient. Don't use with overly large
-    # complexes, or write your own, more efficient method!
-    itr = distinct(chain(all_subsets...))
-    return (itr, start(itr))
-end
-function next(K::AbstractSimplicialComplex{T}, state) where T
-    (f, st) = next(state[1], state[2])
-    return (Set{T}(f), (state[1], st))
-end
-done(K::AbstractSimplicialComplex{T}, state) where T = done(state[1], state[2])
-
-###### Julia v0.7+ iteration interface:
 function iterate(K::AbstractSimplicialComplex{T}) where T
-    all_subsets = map(f -> subsets(collect(f)), facets(K))
-    # itr = distinct(chain(all_subsets...))
+    all_subsets = [subsets(sort!(collect(f))) for f in facets(K)]
     itr = distinct(Iterators.flatten(all_subsets))
     initial = iterate(itr)
     initial === nothing && return nothing
     first, state = initial
     return (Set{T}(first), (itr, state))
 end
-function iterate(K::AbstractSimplicialComplex{T}, state) where T
-    # "state" is actually a tuple of an "inner" iterator and its current state; the
-    # inner iterator will return the object(s) we want as well as the next state, so
-    # we just have to unpack things, get the face and the new state, then pack it
-    # all up again.
-    if iterate(state[1], state[2]) == nothing
-        return nothing
-    else
-        (f, st) = iterate(state[1], state[2])
-        return (Set{T}(f), (state[1], st))
-    end
+function iterate(::AbstractSimplicialComplex{T}, (itr, state)) where T
+    result = iterate(itr, state)
+    result === nothing && return nothing
+    face, next_state = result
+    return (Set{T}(face), (itr, next_state))
 end
 
 ################################################################################
@@ -210,15 +186,16 @@ end
 SimplicialComplex(C:: CombinatorialCode)=SimplicialComplex(C.words)
 
 function SimplicialComplex(B::AbstractMatrix{Bool}; order="rows")
-    _B = if order == "cols"
-        transpose(B)
-    else
-        B
-    end
-    n = size(_B,2)
-    T = n < 2^16 ? TheIntegerType : smallest_int_type(n)
-    V = T.(1:size(_B,2))
-    SimplicialComplex{T}([Set{T}(V[_B[i,:]]) for i=1:size(_B,1)], Set{T}(V))
+    order in ("rows", "cols") || throw(ArgumentError("order must be rows or cols"))
+    matrix = order == "cols" ? transpose(B) : B
+    T = size(matrix, 2) <= typemax(TheIntegerType) ? TheIntegerType : Int
+    return _simplicial_complex(matrix, T)
+end
+
+function _simplicial_complex(matrix::AbstractMatrix{Bool}, ::Type{T}) where T
+    vertices = T.(1:size(matrix, 2))
+    faces = [Set{T}(vertices[view(matrix, i, :)]) for i in axes(matrix, 1)]
+    return SimplicialComplex{T}(faces, Set{T}(vertices))
 end
 SimplicialComplex{T}(C::AbstractFiniteSetCollection{T}) where T = SimplicialComplex{T}(collect(facets(C)), vertices(C))
 
@@ -268,7 +245,16 @@ in `K`'s vertex set and use `res` to restrict to that set.
 function del(K::SimplicialComplex{T}, tau) where T
     issubset(tau, vertices(K)) || throw(DomainError("Cannot delete face: tau = {$tau} is not a subset of V(K) = {$(vertices(K))}"))
     _tau = Set{T}(tau)
-    new_facets = vcat([issubset(_tau, F) ? [Set{T}(setdiff(F,t)) for t in _tau] : [F] for F in facets(K)]...)
+    new_facets = Set{T}[]
+    for face in facets(K)
+        if issubset(_tau, face)
+            for vertex in _tau
+                push!(new_facets, setdiff(face, (vertex,)))
+            end
+        else
+            push!(new_facets, face)
+        end
+    end
     return SimplicialComplex{T}(new_facets, vertices(K))
 end
 
@@ -277,7 +263,14 @@ end
 
 In-place version of [`del`](@ref)
 """
-del!(K::SimplicialComplex{T}, tau) where T = _NI("del!(::SimplicialComplex{T}, tau)")
+function del!(K::SimplicialComplex, tau)
+    updated = del(K, tau)
+    K.facets = updated.facets
+    K.dimensions = updated.dimensions
+    K.dim = updated.dim
+    K.Nwords = updated.Nwords
+    return K
+end
 
 """
     res(K, Vprime)
@@ -304,7 +297,7 @@ function add(K::SimplicialComplex{T}, sigma) where T
     if _sigma in K
         return K
     else
-        return SimplicialComplex{T}(chain([sigma], facets(K)), vertices(K))
+        return SimplicialComplex{T}([_sigma; collect(facets(K))], vertices(K))
     end
 end
 

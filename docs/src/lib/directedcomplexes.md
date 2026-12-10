@@ -17,5 +17,6 @@ To use these functions, you'll have to call `Simplicial.function_name()`
 Modules = [Simplicial]
 Order = [:constant, :type, :function]
 Private = true
-Pages = ["FiltrationOfSimplicialComplexes.jl", "DeleteRedundantFacets!.jl"]
+Public = false
+Pages = ["DirectedComplex.jl", "FiltrationOfDirectedComplexes.jl", "Posets.jl"]
 ```

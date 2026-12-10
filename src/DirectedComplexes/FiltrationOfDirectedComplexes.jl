@@ -23,39 +23,18 @@ mutable struct FiltrationOfDirectedComplexes
    this constructor function takes the list of faces together with their birth times,
    cleans it up (there may be redundant words), and then constructs the appropriate object
 """
-function FiltrationOfDirectedComplexes(ListOfFaces::Array{DirectedCodeword,1}, births::Array{Int,1})
-# First we check if ListOfFaces is empty.
-# If so then return the void complex with a bunch of empty fields
-    Nfaces=length(ListOfFaces)
-    if isempty(ListOfFaces)
-      isempty(births) || error("The list of faces needs to be of the same length as the list of births")
-      new(DirectedCodeword[], Int[], 0, Int[], CodeWord());
-    else
-      # The length of ListOfFaces and that of births being different is not allowed.
-      if Nfaces != length(births)
-        error("The list of faces needs to be of the same length as the list of births")
-      end
-      # births might be not ordered, sort it first. (along with the ListOfFaces)
-      # We add (and delte afterwards using [:,[1,3]]) the column -map(length,ListOfFaces)
-      # in the sorting so that at a fixed birth time, the faces are ordered reversely w.r.t. their lengths
-      
-       if VERSION>= v"0.7.0"
-          SortFaceBirth = sortslices([births -map(length,ListOfFaces)   ListOfFaces],dims=1)[:,[1,3]]
-       else
-          SortFaceBirth = sortrows([births -map(length,ListOfFaces)   ListOfFaces])[:,[1,3]]
-       end
-           
-      # we will add the faces recursively; now, add the first one.  
-      faces = DirectedCodeword[SortFaceBirth[1,2]] 
-      birth = Int[SortFaceBirth[1,1]] # add the first birth in births into birth
-      for i = 2:Nfaces # this loop is the adding of the faces and births
-        FaceBirthpush!(faces, birth, SortFaceBirth[i,2], SortFaceBirth[i,1])
-      end
-      dimensions = [length(faces[i])-1 for i = 1:length(faces)] # collect all the dimensions
-      vertices = CodeWord(Iterators.flatten(faces)) # collect all the vertex numbers
-      new(faces,dimensions,birth[end],birth,vertices)
+function FiltrationOfDirectedComplexes(generators::Vector{DirectedCodeword}, births::Vector{Int})
+    length(births) == length(generators) || throw(ArgumentError("faces and births must have equal length"))
+    isempty(generators) && return new(DirectedCodeword[], Int[], 0, Int[], CodeWord())
+    order = sortperm(eachindex(generators); by=i -> (births[i], -length(generators[i]), generators[i]))
+    faces = DirectedCodeword[generators[first(order)]]
+    times = Int[births[first(order)]]
+    for i in Iterators.drop(order, 1)
+        FaceBirthpush!(faces, times, generators[i], births[i])
     end
-  end
+    return new(faces, [length(face)-1 for face in faces], last(times), times,
+               CodeWord(Iterators.flatten(faces)))
+end
 end
 
 function FiltrationOfDirectedComplexes(K::DirectedComplex)::FiltrationOfDirectedComplexes
@@ -114,7 +93,7 @@ function FaceBirthpush!(ListOfFaces::Array{DirectedCodeword,1}, births::Array{In
          return false
     else # dealing with the normal case
         for i = 1:Nfaces # check whether the added face is contained in either of the DirectedCodeword in ListOfFaces
-            if  AddedFace <= ListOfFaces[i] return false end
+            if issubsequence(AddedFace, ListOfFaces[i]) return false end
         end
         ##  if we have reached this place, it means that AddedFace is not contained in any of ListOfFaces
             push!(ListOfFaces, AddedFace)

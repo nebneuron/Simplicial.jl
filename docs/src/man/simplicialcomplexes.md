@@ -29,14 +29,7 @@ Simplicial.SimplicialComplex{Int8}
 max K = {1 2 4, 1 3 4, 2 3 5, 2 4 5, 1 3 6, 2 3 6, 1 5 6, 4 5 6, 1 2 7, 3 4 7, 1 5 7, 3 5 7, 2 6 7, 4 6 7}
 ```
 
-A complete list follows:
-
-```@autodocs
-Modules = [Simplicial]
-Order = [:constant, :type, :function]
-Private = false
-Pages = ["ExampleSimplicialComplexes.jl"]
-```
+See the [simplicial complex API](@ref lib-simplicial-complexes) for the complete list of examples.
 
 ## [Filtered Simplicial Complexes](@id man-filtered-simplicial-complexes)
 

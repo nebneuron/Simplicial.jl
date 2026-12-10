@@ -130,7 +130,7 @@ end
 
 
 """
-    Pseudomonomialtype(p::Pseudomonomial)
+    pseudomonomialtype(p::Pseudomonomial)
 Return the type of `p` as classified in [the neural ring
 paper](https://arxiv.org/abs/1212.4201) as an `Int`.
 Type I:   ``σ ≠ ∅, τ = ∅``
@@ -138,7 +138,7 @@ Type II:  ``σ ≠ ∅, τ ≠ ∅``
 Type III: ``σ = ∅, τ ≠ ∅``
 Returns `0` if `p` does not match one of the above.
 """
-function Pseudomonomialtype(p::Pseudomonomial)::Int
+function pseudomonomialtype(p::Pseudomonomial)::Int
     l1=isempty(p.x); l2= isempty(p.y)
     if l1 && l2;  return 0; end
     if l1 && !l2; return 3; end
@@ -146,7 +146,8 @@ function Pseudomonomialtype(p::Pseudomonomial)::Int
     else return 2
     end
 end
-PseudomonomialType(p) = Pseudomonomialtype(p)
+const Pseudomonomialtype = pseudomonomialtype
+const PseudomonomialType = pseudomonomialtype
 
 # custom display for arrays of Pseudomonomials
 function show(io::IO, CF::Array{Pseudomonomial,1})

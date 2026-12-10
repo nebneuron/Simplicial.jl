@@ -31,31 +31,36 @@ end
 
 # Generate only the requested skeleton. For ordered simplices each face is a
 # subsequence. Opposite vertex orders therefore remain distinct cells.
-function _face_complex(F, celldim::Int)
-    first_birth = Dict{Tuple{Vararg{Int}},Int}()
+_face_complex(F::FiltrationOfSimplicialComplexes{T}, celldim::Int) where T = _face_complex(F, celldim, T)
+_face_complex(F::FiltrationOfDirectedComplexes, celldim::Int) = _face_complex(F, celldim, TheIntegerType)
+
+function _ordered_vertices(face::Set, t)
+    t >= 1 || throw(ArgumentError("simplicial filtration steps must be positive"))
+    return sort!(collect(face))
+end
+
+function _ordered_vertices(face::DirectedCodeword, t)
+    allunique(face) || throw(ArgumentError("a directed simplex cannot contain repeated vertices"))
+    return face
+end
+
+function _face_complex(F, celldim::Int, ::Type{T}) where T
+    # Combinations allocate each key. Once inserted, keys are never mutated.
+    first_birth = Dict{Vector{T},Int}()
     for (facet, t) in zip(F.faces, F.birth)
-        if F isa FiltrationOfSimplicialComplexes && t < 1
-            throw(ArgumentError("simplicial filtration steps must be positive"))
-        end
-        vertices = Int.(collect(facet))
-        if F isa FiltrationOfSimplicialComplexes
-            sort!(vertices)
-        elseif !allunique(vertices)
-            throw(ArgumentError("a directed simplex cannot contain repeated vertices"))
-        end
+        vertices = _ordered_vertices(facet, t)
         for k in 1:min(length(vertices), celldim + 1)
             for face in combinations(vertices, k)
-                key = Tuple(face)
-                first_birth[key] = min(t, get(first_birth, key, t))
+                first_birth[face] = min(t, get(first_birth, face, t))
             end
         end
     end
     cells = sort!(collect(keys(first_birth)), by=c -> (first_birth[c], length(c), c))
-    index = Dict(c => i for (i,c) in enumerate(cells))
+    index = Dict{Vector{T},Int}(c => i for (i,c) in enumerate(cells))
     boundaries = Vector{Vector{Int}}(undef, length(cells))
     for (i, cell) in enumerate(cells)
         boundaries[i] = length(cell) <= 1 ? Int[] :
-            [index[Tuple(f)] for f in combinations(collect(cell), length(cell)-1)]
+            [index[f] for f in combinations(cell, length(cell)-1)]
     end
     return FiltrationOfZ2Complexes(Int[length(c)-1 for c in cells], celldim,
                                   boundaries, Int[first_birth[c] for c in cells], F.depth)
@@ -96,7 +101,8 @@ function _oat_pairs(F::FiltrationOfZ2Complexes, maxdim::Int)
             n, F.dimensions, F.birth, offsets, length(entries), entries, maxdim,
             partners, message, length(message))
         if status != 0
-            reason = String(message[1:findfirst(iszero, message)-1])
+            stop = something(findfirst(iszero, message), length(message)+1)
+            reason = String(message[1:stop-1])
             status == 1 && throw(ArgumentError(reason))
             error(reason)
         end

@@ -1,6 +1,6 @@
 # Simplicial.jl
 
-[`Simplicial`](https://github.com/nebneuron/Simplicial.jl) is a [Julia](julialang.org) package for manipulating simplicial complexes and topological data analysis (TDA). 
+[`Simplicial`](https://github.com/nebneuron/Simplicial.jl) is a [Julia](https://julialang.org/) package for manipulating simplicial complexes and topological data analysis (TDA).
 
 The package defines types for [Combinatorial Codes](@ref man-combinatorial-codes), [Simplicial Complexes](@ref man-simplicial-complexes), [Filtered Simplicial Complexes](@ref man-filtered-simplicial-complexes), and [Directed Complexes](@ref man-directed-complexes).
 
@@ -22,7 +22,7 @@ Pages = [
     "lib/combinatorialcodes.md",
     "lib/simplicialcomplexes.md",
     "lib/filteredsimplicialcomplexes.md",
-    "lib/directedcomplex.md"
+    "lib/directedcomplexes.md"
 ]
 Depth = 2
 ```

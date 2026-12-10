@@ -40,12 +40,15 @@ The interval matrices hold Float64 values. An integer endpoint that cannot be re
 
 The positional `baseFileName` argument remains accepted for existing calls. The native backend operates in memory. The exported PHAT cell-array helpers still accept one-based input IDs. The raw pair helper returns one-based IDs by default, as the bundled May 2018 PHAT library did. Pass `indexbase=0` for the source-built PHAT convention. Native development instructions are in [native/README.md](native/README.md).
 
-`PlotBettiCurves(intervals, graph_density)` returns an interactive Plotly figure of
+Install `PlotlyBase` in your Julia environment and load it to enable
+`PlotBettiCurves(intervals, graph_density)`. The function returns an interactive Plotly figure of
 the positive-degree Betti numbers. It plots the available degrees through three
 by default. Pass a third argument to select a different maximum degree. This
 example saves the curves of a Dowker filtration as HTML.
 
 ```julia
+using Simplicial, PlotlyBase
+
 A = [1 3 1; 1 1 3; 3 1 1]
 intervals, graph_density = DowkerPersistentintervals(A)
 figure = PlotBettiCurves(intervals, graph_density)
@@ -55,3 +58,14 @@ end
 ```
 
 The HTML loads Plotly.js from its CDN when opened.
+
+## Updating from 0.3
+
+- Use `issubsequence(a, b)` for directed containment. An existing strict
+  subsequence check `a < b` becomes `length(a) < length(b) && issubsequence(a, b)`.
+- `show` on ordinary integer sets and interval arrays uses Julia's standard
+  display. The topology types retain their own display methods.
+- A simplicial filtration now retains the integer type of its vertex labels.
+
+Build the documentation locally with
+`julia --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate(); include("docs/make.jl")'`.

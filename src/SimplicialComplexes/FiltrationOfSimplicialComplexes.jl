@@ -1,69 +1,44 @@
-mutable struct FiltrationOfSimplicialComplexes
-    faces::Array{CodeWord,1}     # these are all possible faces that appear in the filtration (may include just the `emptyset` if the first complex is the irrelevant complex)
-    dimensions::Array{Int,1}     # the dimensions of the faces -- these are the dimensions of the faces (IN THE SAME ORDER)
-    depth::Int                   # this is the depth of filtration, i.e. the total number of simplicial complexes it contains
-    birth::Array{Int,1}          # The birth times of each simplex in the field `faces`. These values are supposed to be positive integers and lie in the interval [1, `depth`]
-    vertices::CodeWord 	# the set of all vertices that show up in the simplicial complex
-#
+"""
+    FiltrationOfSimplicialComplexes(faces, births[, vertices])
 
-  function FiltrationOfSimplicialComplexes(faces::Array{CodeWord,1},birth::Array{Int,1},vertices::CodeWord )
-  # This function makes the filtration of simplicial complexes, assuming that the variables that were passed are 'sane' i.e. the redundancy of facets was already eliminated
-  Nfaces=length(faces);
-  if length(birth)!=Nfaces error("wrond data passed to FiltrationOfSimplicialComplexes") end
-  depth=maximum(birth; init=0);
-  dimensions=map(x->length(x)-1,faces);
-  new(faces,dimensions,depth,birth,vertices)
-end # of the dumb costructor function of FiltrationOfSimplicialComplexes
-   function FiltrationOfSimplicialComplexes(ListOfFaces::Array{CodeWord,1}, births::Array{Int,1})
-  # this functions takes the list of faces together with their birth times, cleans it up (there may be redundant words), and then constructs the appropriate object
-  # First we check if ListOfFaces is empty. If so then return the void complex with a bunch of empty fields
-      if isempty(ListOfFaces)
-         new(Array{CodeWord}(undef, 0), Array{Int}(undef, 0), 0,  VERSION>= v"0.7.0" ? Array{Int}(undef,0) : Array{Int}(undef, 0), CodeWord([]));
-      else
-            # The length of ListOfFaces and that of births being different is not allowed.
-            if length(ListOfFaces)!=length(births); error("The list of faces needs to be of the same length as the list of births"); end
-                ## births might be not ordered, sort it first. (along with the ListOfFaces)
-                ## We add (and delte afterwards using [:,[1,3]]) the column -map(length,ListOfFaces) in the sorting
-                ##   so that at a fixed birth time, the faces are ordered reversely w.r.t. their lengths
-            SortFaceBirth = 0
-            if VERSION>= v"0.7.0"
-                SortFaceBirth=sortslices([births -map(length,ListOfFaces) map(x->collect(x), ListOfFaces)], dims = 1)[:,[1,3]]
-            else
-                SortFaceBirth=sortrows([births -map(length,ListOfFaces) map(x->collect(x), ListOfFaces)])[:,[1,3]]
-            end
-                faces=CodeWord[Set(SortFaceBirth[1,2])] # we will add the faces recursively; now, add the first one.
-                birth=Int[SortFaceBirth[1,1]] # add the first birth in births into birth
-            for i=2:length(ListOfFaces) # this loop is the adding of the faces and births
-            TempPair=FaceBirthpush!(faces,birth,Set(SortFaceBirth[i,2]),SortFaceBirth[i,1])
-            faces=TempPair[1]
-            birth=TempPair[2]
-            end
+Store the generating faces of a simplicial filtration with integer birth steps.
+Construct a one-step filtration from a simplicial complex with `FiltrationOfSimplicialComplexes(K)`.
+"""
+mutable struct FiltrationOfSimplicialComplexes{T<:Integer}
+    faces::Vector{Set{T}}
+    dimensions::Vector{Int}
+    depth::Int
+    birth::Vector{Int}
+    vertices::Set{T}
 
-
-            dimensions=[length(collect(faces[i]))-1 for i=1:length(faces)] # collect the dimensions
-            vertices=CodeWord([])
-            for i=1:length(faces)
-                vertices=union(vertices,faces[i])
-            end
-            depth=birth[length(birth)]
-        new(faces,dimensions,depth,birth,vertices)
-      end
-
-  end
-
+    function FiltrationOfSimplicialComplexes(faces::Vector{Set{T}}, births::Vector{Int},
+                                             vertices::Set{T}) where {T<:Integer}
+        length(births) == length(faces) || throw(ArgumentError("faces and births must have equal length"))
+        new{T}(faces, [length(face)-1 for face in faces], maximum(births; init=0), births, vertices)
+    end
 end
 
-FiltrationOfSimplicialComplexes(K::AbstractSimplicialComplex) = FiltrationOfSimplicialComplexes(facets(K), ones(length(facets(K))), vertices(K))
+function FiltrationOfSimplicialComplexes(generators::Vector{Set{T}}, births::Vector{Int}) where {T<:Integer}
+    length(births) == length(generators) || throw(ArgumentError("faces and births must have equal length"))
+    labels = [sort!(collect(face)) for face in generators]
+    order = sortperm(eachindex(generators); by=i -> (births[i], -length(labels[i]), labels[i]))
+    faces = Set{T}[]
+    times = Int[]
+    if !isempty(order)
+        push!(faces, generators[first(order)])
+        push!(times, births[first(order)])
+        for i in Iterators.drop(order, 1)
+            FaceBirthpush!(faces, times, generators[i], births[i])
+        end
+    end
+    return FiltrationOfSimplicialComplexes(faces, times, Set{T}(Iterators.flatten(faces)))
+end
 
-function FiltrationOfSimplicialComplexes(K::SimplicialComplex)::FiltrationOfSimplicialComplexes
-""" This utility function converts a single simplicial complex into the `trivial filtration' of just one complex
-    Usage: TrivialFiltration=FiltrationOfSimplicialComplexes(K);
-
-"""
-F=FiltrationOfSimplicialComplexes(Array{CodeWord, 1}([]),Array{Int,1}([])); # create empty filtration
-F.faces=copy(K.facets); F.dimensions=copy(K.dimensions); F.vertices=copy(K.vertices);
-F.depth=1; F.birth=ones(Int, length(K.facets))
-return F;
+function FiltrationOfSimplicialComplexes(K::AbstractSimplicialComplex{T}) where T
+    faces = Set{T}[face for face in facets(K)]
+    F = FiltrationOfSimplicialComplexes(faces, ones(Int, length(faces)), Set{T}(vertices(K)))
+    F.depth = 1
+    return F
 end
 
 
@@ -75,7 +50,7 @@ end
 ## This function is an enhanced version of FaceBirthpush!
 ## Its input are (1) a Fil of SC, (2) a face to be added, and (3) the birth that the face is being added at.
 ## Its output is the resulting Fil of SC.
-function push!(F::FiltrationOfSimplicialComplexes, FaceAdded::CodeWord, birth::Int)
+function push!(F::FiltrationOfSimplicialComplexes{T}, FaceAdded::Set{T}, birth::Int) where T
     n = length(F.faces)
     FaceBirthpush!(F.faces, F.birth, FaceAdded, birth)
     if length(F.faces) > n
@@ -90,46 +65,31 @@ end
 
 ############################################################################################
 
-function Sample(S::FiltrationOfSimplicialComplexes, DepthOfSampling::Int)
-    #
-    # This function takes a filtration of simplicial complexes S and
-    # returns a SimplicialComplex K that is at the step  DepthOfSampling of the filtration
-    SimplicialFaces=Any[]
-    for i=1:length(S.faces)
-        if S.birth[i]<=DepthOfSampling
-            push!(SimplicialFaces, S.faces[i])
-        else
-            break
-        end
-    end
-    # construct K .....
-    K=SimplicialComplex(SimplicialFaces)
-    return K
+"""
+    Sample(F, step)
+    Sample(F, steps)
+
+Return the complex at one step, or a new filtration sampled at the given steps.
+Multiple steps are sorted and renumbered starting at one.
+"""
+function Sample(F::FiltrationOfSimplicialComplexes{T}, step::Int) where T
+    return SimplicialComplex{T}(F.faces[F.birth .<= step], copy(F.vertices))
 end
 
-
-function Sample(S::FiltrationOfSimplicialComplexes, DepthsOfSampling::Array{Int,1} )
-    #
-    # This function takes a filtration of simplicial complexes S and
-    # returns a different filtration of simplicial complexes T that is now sub-sampled  steps listed in the array   DepthsOfSampling
-
-    # construct T .....
-    # sort the Array DepthsOfSampling in case the input is not in order
-    DepthsOfSampling=sort(DepthsOfSampling)
-    # Create an array of new birth times for the assigned steps
-    NewBirth=Int[]
-    j=1
-    for i=1:length(DepthsOfSampling)
-        while (j<length(S.birth)+1)&&(S.birth[j]<=DepthsOfSampling[i])
-            push!(NewBirth,i)
-            j=j+1
+function Sample(F::FiltrationOfSimplicialComplexes{T}, steps::AbstractVector{Int}) where T
+    ordered_steps = sort(steps)
+    faces = Set{T}[]
+    births = Int[]
+    for (face, time) in zip(F.faces, F.birth)
+        step = searchsortedfirst(ordered_steps, time)
+        if step <= length(ordered_steps)
+            push!(faces, face)
+            push!(births, step)
         end
     end
-    # collect the new faces according to the new birth times
-    NewFaces=S.faces[1:length(NewBirth)]
-    # Construct the desired T
-    T=FiltrationOfSimplicialComplexes(NewFaces,NewBirth)
-    return T
+    sampled = FiltrationOfSimplicialComplexes(faces, births)
+    sampled.depth = length(ordered_steps)
+    return sampled
 end
 
 ## The function FaceBirthpush!is  used for defining type FiltrationOfSimplicialComplexes
@@ -146,7 +106,7 @@ end
 """
     FaceBirthpush!(ListOfFaces::Array{CodeWord,1},births::Array{Int,1},AddedFace::CodeWord,AssignedBirth::Int)
 """
-function FaceBirthpush!(ListOfFaces::Array{CodeWord,1},births::Array{Int,1},AddedFace::CodeWord,AssignedBirth::Int)
+function FaceBirthpush!(ListOfFaces::Vector{Set{T}}, births::Vector{Int}, AddedFace::Set{T}, AssignedBirth::Int) where T
     if length(ListOfFaces)!=length(births) # ListOfFaces should have the same length as births.
         error("List of faces and births do not have the same length.")
     elseif !isempty(births) && AssignedBirth < last(births) # Assigned birth should be greater than or equal to the last birth.
@@ -258,102 +218,53 @@ end # for i=1:length(Sorted)
 end
 
 
- """
-     Skeleton(FS::FiltrationOfSimplicialComplexes,dim::Int)::FiltrationOfSimplicialComplexes
-     This Funcion takes a filtration of simplicial complexes and produces a filtration of their skeletons
- """
- function Skeleton(FS::FiltrationOfSimplicialComplexes,max__dim::Int)::FiltrationOfSimplicialComplexes
- if max__dim<=0; error("The maximal mimension needs to be positive"); end;
- if max__dim>MaximalHomologicalDimension;
-   error("This function is currently not designed to handle skeletons in dimension that is higher than $MaximalHomologicalDimension");
- end
-
- MaxDimOfFS= maximum(FS.dimensions);
-
- birth=Int[]; # these are birth times of faces
- ListOfFaces=Array{CodeWord,1}([]);
- NumberOfTopDimensionalFaces=0;
- # Here we compute theh set of subsets of a given set
- MaximalPossibleNumberOfTopDimensionalFaces=binomial(length(FS.vertices),max__dim+1);
- all_combinations = combinations(sort(collect(FS.vertices)),max__dim+1);
- AllCombinations= collect( all_combinations);
- # AllCombinations=map(CodeWord, all_faces); # These are all possible max__dim-dimensional faces
- DoesNotHaveThisFace=trues(length(AllCombinations));  # This keps track of which of all possible faces are in the skeleton
-
-
- for i=1:length(FS.faces)
-     this_face_dim=FS.dimensions[i]
-     this_face=FS.faces[i]
-     this_face_array=sort(collect(this_face))
-  if this_face_dim<=max__dim
-        push!(ListOfFaces,this_face);
-        push!(birth, FS.birth[i]);
-        if this_face_dim==max__dim
-            NumberOfTopDimensionalFaces+=1
-            # Now, also make sure we keep track of this in DoesNotHaveThisFace
-            for j=1: MaximalPossibleNumberOfTopDimensionalFaces;
-              if  AllCombinations[j]==this_face_array;
-                  DoesNotHaveThisFace[j]=false;
-                  break;
-              end;
-            end # for j=1
-        end  # if this_face_dim==dim
-   else # i.e. if this face has higher dimension and we now need to determine what max__dim-dimensional faces it contains
-
-       # Now we cycle through those max__dim-dimensional faces indexed in DoesNotHaveThisFace and check if it is contained in the current face
-       for k=1:MaximalPossibleNumberOfTopDimensionalFaces
-           if  DoesNotHaveThisFace[k]
-               if  issubset(AllCombinations[k],this_face_array)
-                 DoesNotHaveThisFace[k]=false # we now put this face to the skeleton
-                 push!(ListOfFaces,CodeWord(AllCombinations[k]))
-                 push!(birth, FS.birth[i]);
-                 NumberOfTopDimensionalFaces+=1
-               end
-           end
-       end
-   end # if this_face_dim<=dim
-     if NumberOfTopDimensionalFaces== MaximalPossibleNumberOfTopDimensionalFaces;
-         println( "Warning: the entire $max__dim-dimensional skeleton was filled  \n") ;break ;
-       elseif NumberOfTopDimensionalFaces> MaximalPossibleNumberOfTopDimensionalFaces
-              error("something went wrong: NumberOfTopDimensionalFaces> MaximalPossibleNumberOfTopDimensionalFaces")
-     end # Here we stop if we filled all possible top-dimensional faces
- end# for i=1:length(FS.faces)
-
- return FiltrationOfSimplicialComplexes(ListOfFaces,birth,FS.vertices);
- end
-
-
-
-####
 """
-  the function
-  birth(f::CodeWord, FS::FiltrationOfSimplicialComplexes)::Int
-  returns -1 if f is not a face in any stage of the filtration
-  otherwise, it returns the birtime of the face
+    Skeleton(F, maxdim)
+
+Return the filtered `maxdim`-skeleton, preserving each retained face's first birth.
+A zero-dimensional skeleton contains just vertices and the empty face.
 """
-function birth(f::CodeWord, FS::FiltrationOfSimplicialComplexes)::Int
-  if FS.birth[1]<0;
-          error(" the births are supposed to be non-negative ");
-  end
-    # the following part of this function is devectorized for speed, thus the awkward for loop
-    b=-1
-    for i=1:FS.depth
-          if issubset(f, FS.faces[i])
-            b= FS.birth[i]
-            break
-          end #   if issubset
+function Skeleton(F::FiltrationOfSimplicialComplexes{T}, maxdim::Int) where T
+    0 <= maxdim <= MaximalHomologicalDimension ||
+        throw(ArgumentError("maxdim must be between 0 and $MaximalHomologicalDimension"))
+    order = sortperm(F.birth)
+    faces = Set{T}[]
+    births = Int[]
+    for i in order
+        face, time = F.faces[i], F.birth[i]
+        if length(face) <= maxdim + 1
+            push!(faces, face)
+            push!(births, time)
+        else
+            for subface in combinations(collect(face), maxdim + 1)
+                push!(faces, Set{T}(subface))
+                push!(births, time)
+            end
+        end
     end
-return b
+    skeleton = FiltrationOfSimplicialComplexes(faces, births)
+    union!(skeleton.vertices, F.vertices)
+    skeleton.depth = F.depth
+    return skeleton
 end
 
-
-
 """
-d=dim(FS)
-returns the maximum among the dimensions of the faces of FS,
-where FS is of type FiltrationOfSimplicialComplexes
+    birth(face, F)
+
+Return the earliest step containing `face`, or `-1` if it never occurs.
 """
-dim(FS::FiltrationOfSimplicialComplexes)=maximum(FS.dimensions)::Int
+function birth(face, F::FiltrationOfSimplicialComplexes)
+    first_birth = nothing
+    for (generator, time) in zip(F.faces, F.birth)
+        if issubset(face, generator)
+            first_birth = isnothing(first_birth) ? time : min(first_birth, time)
+        end
+    end
+    return something(first_birth, -1)
+end
+
+"""Return the maximum generator dimension, or `-2` for an empty filtration."""
+dim(F::FiltrationOfSimplicialComplexes) = maximum(F.dimensions; init=-2)
 
 
 
@@ -368,13 +279,13 @@ dim(FS::FiltrationOfSimplicialComplexes)=maximum(FS.dimensions)::Int
 function show(io::IO, FS::FiltrationOfSimplicialComplexes)
     width=30;
     number_of_vertices=length(FS.vertices); depth=FS.depth;
-    print(io, "A filtration of $depth simplicial complexes on $number_of_vertices vertices: $(map(Int,sort(collect(FS.vertices))))\n");
+    print(io, "A filtration of $depth simplicial complexes on $number_of_vertices vertices: $(sort!(collect(FS.vertices)))\n");
     println(io, "_"^width)
     print(io,  "birth time"); print(io, " | ") ; print(io, "face \n");
     println(io,"_"^width)
     for i=1:length(FS.faces);
         print(io, " $(FS.birth[i])        "); if FS.birth[i]<=9;  print(io, " "); end
-        print(io, "|  "); print(io,  "$(map(Int,sort(collect(FS.faces[i])))) \n");
+        print(io, "|  "); println(io, sort!(collect(FS.faces[i])))
     end
     println(io, "_"^width)
 end

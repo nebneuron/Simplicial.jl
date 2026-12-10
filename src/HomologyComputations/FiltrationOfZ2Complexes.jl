@@ -68,28 +68,14 @@ end
 
 
 
-function show(Fz::FiltrationOfZ2Complexes)
-  depth=Fz.depth;
- print("A fitration of depth $depth of Z_2 Complexes in max dimention $(Fz.dim)\n");
- println("_________________________________________________")
- print_with_color(:blue, "facet # ") ;print(" |");
- print_with_color(:cyan, " birth time"); print(" |") ;
- print_with_color(:green, " dimension"); print(" |") ;
- print_with_color(:light_magenta, " boundaries");
- println();
- println("_________________________________________________")
+function show(io::IO, F::FiltrationOfZ2Complexes)
+    print(io, "Filtered F₂ chain complex with ", length(F.birth), " cells and maximum dimension ", F.dim)
+end
 
-for i=1:length(Fz.birth);
-  print_with_color(:blue, "$i       ") ;print(" |");
-  print_with_color(:cyan, " $(Fz.birth[i])         "); print(" |") ;
-  print_with_color(:green, "$(Fz.dimensions[i])         "); print(" |") ;
-  if ! isempty(Fz.boundaries[i])
-    print_with_color(:light_magenta, " $((Fz.boundaries[i]))")
-  else print_with_color(:light_magenta," emptyset  ")
-  end
-
-
-  println();
- end
-println();
+function show(io::IO, ::MIME"text/plain", F::FiltrationOfZ2Complexes)
+    show(io, F)
+    println(io, "\ncell | birth | dimension | boundary")
+    for i in eachindex(F.birth, F.dimensions, F.boundaries)
+        println(io, i, " | ", F.birth[i], " | ", F.dimensions[i], " | ", F.boundaries[i])
+    end
 end

@@ -1,11 +1,13 @@
 
-push!(LOAD_PATH,"../src/")
-
 using Documenter, Simplicial
-# makedocs(modules=[Simplicial])
-makedocs(sitename="The documentation for Package Simplicial")
-
- deploydocs(
-    deps   = Deps.pip("mkdocs", "python-markdown-math"),
-    repo   = "github.com/nebneuron/Simplicial.jl.git",
+makedocs(
+    sitename="Simplicial.jl",
+    modules=[Simplicial],
+    checkdocs=:none,
+    pages=[
+        "Home" => "index.md",
+        "Guide" => ["man/combinatorialcodes.md", "man/simplicialcomplexes.md", "man/directedcomplexes.md"],
+        "API" => ["lib/combinatorialcodes.md", "lib/simplicialcomplexes.md",
+                  "lib/filteredsimplicialcomplexes.md", "lib/directedcomplexes.md", "lib/otherfunctions.md"],
+    ],
 )

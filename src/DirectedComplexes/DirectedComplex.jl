@@ -1,48 +1,23 @@
 "DirectedCodeword is the type that encodes (ordered) sequences of vertices"
-DirectedCodeword=Vector{TheIntegerType}
+const DirectedCodeword = Vector{TheIntegerType}
 const EmptyDirectedCodeword=DirectedCodeword();
 
-" issubsequence(a,b) a.k.a. <=(a,b)  determines if the sequence a is a subsequence of sequence b"
-function <=(a::DirectedCodeword,b::DirectedCodeword)::Bool
-# This function is written very ugly, to optimize it for speed..
-        Na=length(a); if Na==0; return true end
-        Nb=length(b);
-        if Nb<Na; return false ; end
-        if Nb==Na return a==b; end
-
-        # here the variable a_membership indicates if the appropriate member of b is a member of a.
-        # The reason for this akward loop is to preserve the ordering
-        result=false;
-        b_pos=0; # this is the position of the previous  element of the sequence a in the sequence b
-        current_a_element_found_in_b=false; # define it outside of the loop
-        for a_pos=1:Na
-            current_a_element=a[a_pos];
-            current_a_element_found_in_b=false;
-            b_pos+=1;
-            while b_pos<=Nb;
-                if current_a_element==b[b_pos];
-                    current_a_element_found_in_b=true ;
-                     break
-                else b_pos+=1;
-                end
-            end # while b_pos<=Nb;
-            if !current_a_element_found_in_b ; return false; end
-
-        end # for a_pos=1:Na
-return current_a_element_found_in_b
-end # function <=
-
-" The following name added for compartibility with the older code" 
-issubsequence(a::DirectedCodeword,b::DirectedCodeword)=(<=(a,b))::Bool
-
 """
-Usage: a<b
-This boolean operation returns true if a is a proper subsequence of b.
+    issubsequence(a, b)
 
+Return whether the vertices of `a` occur in order in `b`.
+For example, `issubsequence([2, 4], [2, 3, 4])` is `true`.
 """
-<(a::DirectedCodeword,b::DirectedCodeword)=(length(a)<length(b) && <=(a,b) )::Bool;
->(a::DirectedCodeword,b::DirectedCodeword)= (length(a)>length(b) && <=(b,a) )::Bool;
->=(a::DirectedCodeword,b::DirectedCodeword)=(b<=a)::Bool;
+function issubsequence(a::AbstractVector{<:Integer}, b::AbstractVector{<:Integer})
+    length(a) > length(b) && return false
+    remaining = iterate(a)
+    for vertex in b
+        remaining === nothing && return true
+        next_vertex, state = remaining
+        vertex == next_vertex && (remaining = iterate(a, state))
+    end
+    return remaining === nothing
+end
 
 
 
@@ -56,18 +31,18 @@ mutable struct DirectedComplex
     vertices::CodeWord 	# the set of all vertices that show up in the simplicial complex
 "This is the constructor for the DirectedComplex type."
      function DirectedComplex(ListOfSequences::Array{DirectedCodeword,1})
-             if isempty(ListOfSequences)||(ListOfSequences==Any[]) # This is the case of the void (or null) Complex
+             if isempty(ListOfSequences) # This is the case of the void (or null) Complex
                  new(DirectedCodeword[], Int[], -2, 0, CodeWord())
              elseif ListOfSequences==[DirectedCodeword([])]  #  the irrelevant complex with empty vertex set
-                 new(ListOfSequences,[-1],-1,1,emptyset)
+                 new(ListOfSequences,[-1],-1,1,CodeWord())
              else
                  # First, we sort the facets by legth:
                  facets=sort(ListOfSequences, by=length); Nfacets=length(facets)
                  # After ordering by length, check from first to last whether it is included in some later sequence
-                 redundant_word_indexes=[]
+                 redundant_word_indexes=Int[]
                  for i=1:Nfacets
                           for j=i+1:Nfacets
-                               if  <=(facets[i],facets[j])
+                               if issubsequence(facets[i], facets[j])
                                    push!(redundant_word_indexes, i)
                                    break
                                end
