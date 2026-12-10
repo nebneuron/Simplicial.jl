@@ -1,0 +1,12 @@
+[package]
+name = "simplicial_oat"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+oat_rust = { path = "vendor/oat_rust" }
