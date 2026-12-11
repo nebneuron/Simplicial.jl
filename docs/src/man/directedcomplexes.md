@@ -1,16 +1,50 @@
 # [Directed Complexes](@id man-directed-complexes)
 
-Let ``V`` be a finite set. A sequence of size ``k`` in ``V`` (also known as ``DirectedCodeword``) is a tuple ``(v_1,v_2, \dots, v_k) `` of ``k`` elements in ``V``, without repetitions. In other words, a directed codeword (a sequence) is a set together with a total order. 
-A sequence ``s`` is a subsequence of a sequence ``t`` ( ``s<t``) if ``s`` can  obtained by removing some vertices from ``t``, while keeping the same ordering of the remaining vertices. 
+A *directed simplex* is a sequence of distinct vertices. Its faces are the
+subsequences obtained by deleting zero or more vertices while preserving the
+order of the rest. A *directed complex* is a collection of directed simplices
+closed under taking faces. Use [`issubsequence(s, t)`](@ref issubsequence) to
+check whether `s` is a face of `t`.
 
+## From ordered facets to Betti numbers
 
-Similarly, to a simplicial complex, a  ``DirectedComplex`` is  defined as follows. 
+Construct a `DirectedComplex` from its ordered facets. A
+[`DirectedCodeword`](@ref) stores one sequence as a vector of `Int16` vertex
+labels. The sequences `[1, 2]` and `[2, 1]` are distinct edges that share
+both endpoints. Together they have one connected component and one
+independent cycle.
 
-**Definition:** A *directed complex* ``D`` on a finite vertex set ``V``, is a collection  of sequence  in ``V``, closed under taking subsequences, i.e.   if ``s = (v_1,\dots,v_k) \in D``, then every subsequence of ``s`` is also in ``D``.
+```jldoctest
+julia> using Simplicial
 
-Package simplicial provides the following types:  
+julia> issubsequence([1, 3], [1, 2, 3])
+true
 
-* ``DirectedCodeword``
-* ``DirectedComplex``
-* ``FiltrationOfDirectedComplexes``
+julia> issubsequence([3, 1], [1, 2, 3])
+false
 
+julia> D = DirectedComplex(DirectedCodeword.([[1, 2], [2, 1]]));
+
+julia> Tuple(BettiNumbers(D; field=3))
+(1, 1)
+```
+
+## Directed filtrations
+
+Pass a vector of directed simplices and their corresponding integer birth
+times to `FiltrationOfDirectedComplexes`. A face enters at the earliest time
+of a supplied simplex that contains it as a subsequence. Here the first edge
+introduces both endpoints at time 1. The reverse edge closes the cycle at
+time 2.
+
+```jldoctest
+julia> using Simplicial
+
+julia> F = FiltrationOfDirectedComplexes(DirectedCodeword.([[1, 2], [2, 1]]), [1, 2]);
+
+julia> Tuple(PersistenceIntervals(F; field=:rational)[2][1, :])
+(2.0, Inf)
+```
+
+See the [directed complex API](@ref lib-directed-complexes) and the
+[coefficient field guide](@ref homology-fields).

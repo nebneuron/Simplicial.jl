@@ -75,17 +75,17 @@ does not already have a unique maximal codeword, no guarantee what will be retur
 case.
 
 """
-function simplexmap(C; check_complete=true, check_max=true)
+function simplexmap(C::CombinatorialCode; check_complete::Bool=true, check_max::Bool=true)
     check_complete && (C == intersection_completion(C) || error("simplexmap: code must be intersection complete"))
     check_max && (length(max(C)) <= 1 || error("simplexmap: code must have unique maximal codeword."))
 
     if length(C) == 0
         # ideally, this case never actually comes up
-        return 1, []
+        return 1, Vector{Int}[]
     elseif length(C) <= 2
         # in this case there's either one word C_max, or two words ordered C_min < C_max.
         # map from a 0-simplex, i.e. D = {0, 1}
-        n = maximum(vertices(C))
+        n = maximum(vertices(C); init=0)
         C_min = C.words[1]
         C_max = C.words[end]
 

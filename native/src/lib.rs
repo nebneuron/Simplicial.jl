@@ -50,20 +50,67 @@ pub unsafe extern "C" fn simplicial_oat_pairs(
     error: *mut u8,
     error_capacity: u64,
 ) -> i32 {
+    write_pairs(n, output, error, error_capacity, |n| {
+        let m = length(m)?;
+        complex::persistence(
+            input(dimensions, n)?,
+            input(births, n)?,
+            input(offsets, n + 1)?,
+            input(entries, m)?,
+            maxdim,
+        )
+    })
+}
+
+/// Compute persistence from signed integer coefficients parallel to the boundary entries.
+/// Modulus zero selects exact rational arithmetic. A prime modulus selects that finite field.
+///
+/// # Safety
+/// The buffers must satisfy the requirements of `simplicial_oat_pairs`. The coefficients
+/// buffer has the same length as entries and is also immutable during the call.
+#[no_mangle]
+pub unsafe extern "C" fn simplicial_oat_pairs_field_v1(
+    n: u64,
+    dimensions: *const i64,
+    births: *const i64,
+    offsets: *const i64,
+    m: u64,
+    entries: *const i64,
+    coefficients: *const i64,
+    modulus: u64,
+    maxdim: i64,
+    output: *mut i64,
+    error: *mut u8,
+    error_capacity: u64,
+) -> i32 {
+    write_pairs(n, output, error, error_capacity, |n| {
+        let m = length(m)?;
+        complex::persistence_in_field(
+            input(dimensions, n)?,
+            input(births, n)?,
+            input(offsets, n + 1)?,
+            input(entries, m)?,
+            input(coefficients, m)?,
+            modulus,
+            maxdim,
+        )
+    })
+}
+
+unsafe fn write_pairs(
+    n: u64,
+    output: *mut i64,
+    error: *mut u8,
+    error_capacity: u64,
+    compute: impl FnOnce(usize) -> Result<Vec<i64>, &'static str> + std::panic::UnwindSafe,
+) -> i32 {
     let result = std::panic::catch_unwind(|| {
         let n = length(n)?;
-        let noffsets = length(n as u64 + 1)?;
-        let m = length(m)?;
+        length(n as u64 + 1)?;
         if n != 0 && (output.is_null() || !output.is_aligned()) {
             return Err("null or misaligned output buffer");
         }
-        let result = complex::persistence(
-            input(dimensions, n)?,
-            input(births, n)?,
-            input(offsets, noffsets)?,
-            input(entries, m)?,
-            maxdim,
-        )?;
+        let result = compute(n)?;
         if n != 0 {
             std::ptr::copy_nonoverlapping(result.as_ptr(), output, n);
         }

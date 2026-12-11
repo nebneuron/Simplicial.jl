@@ -1,49 +1,42 @@
 # [Combinatorial Codes](@id man-combinatorial-codes)
 
-**Definition:** A *combinatorial code* ``C`` is a collection ``C \subseteq 2^{[n]}`` of *codewords*, subsets of the vertex set ``[n] = \{1,\dots,n\}``. Generally, no further structure is assumed.
+A *combinatorial code* ``C \subseteq 2^V`` is a collection of subsets of a
+finite vertex set ``V``. Each subset in a code is a *codeword*. For example, a
+codeword can record the neurons that fire together in one observation.
 
-## `CombinatorialCode` Type
+## Construct and query a code
 
-Combinatorial codes are represented using the [`CombinatorialCode{T}`](@ref) type. Codewords are stored as `Set{T}`s, where `T<:Integer`
+[`CombinatorialCode`](@ref) collects distinct codewords and infers the vertex set
+from their union. Pass a vertex set as the second argument to include unused
+labels or choose the integer type for the labels. Each codeword in a
+`CombinatorialCode{T}` is a `Set{T}`.
 
-```julia-repl
-julia> C = CombinatorialCode([[],[1],[1,2],[2,3]])
-Simplicial.CombinatorialCode{Int8}
-Code on [3] with 4 codewords
-C = {emptyset, 1, 1 2, 2 3}
+```jldoctest
+julia> using Simplicial
+
+julia> C = CombinatorialCode([Int[], [1], [1, 2], [2, 3]]);
+
+julia> [1, 2] in C
+true
+
+julia> [2] in C
+false
+
+julia> D = CombinatorialCode(collect(C), UInt8.(1:4));
+
+julia> eltype(D) == Set{UInt8} && UInt8(4) in vertices(D)
+true
 ```
 
-By default, when a code is constructed, the smallest `Int` type that can store all the vertices. To use `UInt` types, pass the keyword argument `signed=false`. To override the integer type, pass `squash_int_type=false` to the constructor.
+Iterating over a code yields its codewords. Use `matrix_form(C)` to represent
+them as a Boolean matrix with one row per codeword and one column per vertex.
 
-```julia-repl
-julia> D = CombinatorialCode([[],[1],[1,2],[2,3]], signed=false)
-Simplicial.CombinatorialCode{UInt8}
-Code on [3] with 4 codewords
-C = {emptyset, 1, 1 2, 2 3}
+Use `SimplicialComplex(C)` to obtain the smallest simplicial complex that
+contains the codewords. In the example, the edge ``\{1,2\}`` adds its face
+``\{2\}`` to the complex.
 
+## Morphisms of neural codes
 
-julia> D = CombinatorialCode([[],[1],[1,2],[2,3]], squash_int_type=false)
-Simplicial.CombinatorialCode{Int64}
-Code on [3] with 4 codewords
-C = {emptyset, 1, 1 2, 2 3}
-```
-
-## Other features
-
-`CombinatorialCode`s are [iterable](https://docs.julialang.org/en/stable/manual/interfaces/#man-interface-iteration-1):
-
-```julia-repl
-julia> [length(c) for c in C]
-4-element Array{Int64,1}:
- 0
- 1
- 2
- 2
-```
-
-A complete list of methods can be found [here](@ref lib-combinatorial-codes).
-
-
-## Morphisms of Neural Codes
-
-Several functions related to [morphisms of neural codes](https://arxiv.org/abs/1806.02014) have been implemented. See the documentation [here](@ref lib-morphisms-codes).
+See the [combinatorial code API](@ref lib-combinatorial-codes) for operations
+on codes and the [morphism API](@ref lib-morphisms-codes) for maps constructed
+from trunks.

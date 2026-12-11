@@ -3,6 +3,11 @@ on:
   push:
     branches: [oat-release-infra]
   workflow_dispatch:
+    inputs:
+      artifact_tag:
+        description: GitHub release tag for the native archives
+        default: oat-native-0.2.0
+        type: string
 
 jobs:
   linux:
@@ -67,7 +72,9 @@ jobs:
       - name: Vendor dependency license files
         run: cargo vendor --locked --manifest-path native/Cargo.toml native/license-vendor > /dev/null
       - name: Package artifact
-        run: julia native/package-artifact.jl native/target/release/libsimplicial_oat.dylib artifact-out https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-63106d1
+        env:
+          OAT_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/${{ inputs.artifact_tag || 'oat-native-0.2.0' }}
+        run: julia native/package-artifact.jl native/target/release/libsimplicial_oat.dylib artifact-out "$OAT_RELEASE_URL"
       - uses: actions/upload-artifact@v4
         with:
           name: oat-build-${{ matrix.runner }}

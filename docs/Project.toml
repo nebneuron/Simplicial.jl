@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+Simplicial = "bb1577d6-fed0-5ffd-8131-5296c7c3c7ad"
+
+[sources]
+Simplicial = {path = ".."}
+
+[compat]
+Documenter = "1"

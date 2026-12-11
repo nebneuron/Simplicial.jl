@@ -1,7 +1,7 @@
 using BinaryBuilder
 using Base.BinaryPlatforms
 name = "SimplicialOAT"
-version = v"0.1.0"
+version = v"0.2.0"
 sources = [DirectorySource(joinpath(@__DIR__, "bundled"))]
 script = raw"""
 cd ${WORKSPACE}/srcdir/native

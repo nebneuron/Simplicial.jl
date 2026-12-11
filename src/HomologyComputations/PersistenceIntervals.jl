@@ -1,12 +1,41 @@
 """
-    PersistenceIntervals(filtration, maxdim=Inf, baseFileName="Temp")
+    PersistenceIntervals(filtration, maxdim=Inf; field=2)
+    PersistenceIntervals(simplicial_filtration, maxdim, baseFileName; field=2)
 
-Compute ordinary persistent homology over F₂. Entry `d+1` contains the
-birth and death of each positive-length interval in dimension `d`. An
-infinite death denotes an essential class. For a simplicial filtration the
-legacy third argument is accepted for compatibility. Computation uses no files.
+Compute ordinary persistent homology through degree `maxdim`. The default
+`maxdim=Inf` uses the highest cell dimension. The default `field=2` uses
+the finite field F₂. Set `field` to a prime integer up to `2^31 - 1` to use Fₚ,
+or set `field=:rational` to use exact coefficients in ℚ.
+
+The result is a [`PersistenceIntervalsType`](@ref). Entry `d+1` contains one
+row per positive-length interval in degree `d`, with birth and death in
+columns one and two. A death of `Inf` denotes an essential class. Endpoints
+are stored as `Float64` regardless of coefficient field. Finite birth and
+death steps must be representable exactly in that type.
+
+Use [`FiltrationOfChainComplexes`](@ref) to provide signed integer boundaries.
+[`FiltrationOfZ2Complexes`](@ref) inputs use F₂. The legacy filename argument
+is accepted for simplicial filtrations.
 """
 function PersistenceIntervals end
+
+function _homology_field(field)
+    field === :rational && return 0
+    field isa Integer && 2 <= field <= typemax(Int32) ||
+        throw(ArgumentError("field must be a prime integer up to 2^31 - 1 or :rational"))
+    p = Int(field)
+    p == 2 && return p
+    if iseven(p) || any(d -> iszero(p % d), 3:2:isqrt(p))
+        throw(ArgumentError("field must be prime"))
+    end
+    return p
+end
+
+function _require_binary_field(field)
+    _homology_field(field) == 2 ||
+        throw(ArgumentError("binary boundary data require field=2; use FiltrationOfChainComplexes for signed boundaries"))
+    return nothing
+end
 
 function _homology_dimension(maxdim, highest)
     maxdim == Inf && return max(-1, highest)
@@ -31,58 +60,98 @@ end
 
 # Generate only the requested skeleton. For ordered simplices each face is a
 # subsequence. Opposite vertex orders therefore remain distinct cells.
-function _face_complex(F, celldim::Int)
-    first_birth = Dict{Tuple{Vararg{Int}},Int}()
+_face_complex(F, celldim::Int) = _face_complex(F, celldim, FiltrationOfZ2Complexes)
+_face_complex(F::FiltrationOfSimplicialComplexes{T}, celldim::Int, ::Type{C}) where {T,C} =
+    _face_complex(F, celldim, T, C)
+_face_complex(F::FiltrationOfDirectedComplexes, celldim::Int, ::Type{C}) where C =
+    _face_complex(F, celldim, TheIntegerType, C)
+
+function _ordered_vertices(face::Set, t)
+    t >= 1 || throw(ArgumentError("simplicial filtration steps must be positive"))
+    return sort!(collect(face))
+end
+
+function _ordered_vertices(face::DirectedCodeword, t)
+    allunique(face) || throw(ArgumentError("a directed simplex cannot contain repeated vertices"))
+    return face
+end
+
+function _face_complex(F, celldim::Int, ::Type{T}, ::Type{C}) where {T,C}
+    # Combinations allocate each key. Once inserted, keys are never mutated.
+    first_birth = Dict{Vector{T},Int}()
     for (facet, t) in zip(F.faces, F.birth)
-        if F isa FiltrationOfSimplicialComplexes && t < 1
-            throw(ArgumentError("simplicial filtration steps must be positive"))
-        end
-        vertices = Int.(collect(facet))
-        if F isa FiltrationOfSimplicialComplexes
-            sort!(vertices)
-        elseif !allunique(vertices)
-            throw(ArgumentError("a directed simplex cannot contain repeated vertices"))
-        end
+        vertices = _ordered_vertices(facet, t)
         for k in 1:min(length(vertices), celldim + 1)
             for face in combinations(vertices, k)
-                key = Tuple(face)
-                first_birth[key] = min(t, get(first_birth, key, t))
+                first_birth[face] = min(t, get(first_birth, face, t))
             end
         end
     end
     cells = sort!(collect(keys(first_birth)), by=c -> (first_birth[c], length(c), c))
-    index = Dict(c => i for (i,c) in enumerate(cells))
-    boundaries = Vector{Vector{Int}}(undef, length(cells))
-    for (i, cell) in enumerate(cells)
-        boundaries[i] = length(cell) <= 1 ? Int[] :
-            [index[Tuple(f)] for f in combinations(collect(cell), length(cell)-1)]
-    end
-    return FiltrationOfZ2Complexes(Int[length(c)-1 for c in cells], celldim,
-                                  boundaries, Int[first_birth[c] for c in cells], F.depth)
+    index = Dict{Vector{T},Int}(c => i for (i,c) in enumerate(cells))
+    boundaries = [_cell_boundary(C, cell, index) for cell in cells]
+    return C(Int[length(c)-1 for c in cells], celldim, boundaries,
+             Int[first_birth[c] for c in cells], F.depth)
 end
 
-function FiltrationOfZ2Complexes(F::FiltrationOfDirectedComplexes, maxdim=-1)
+function _cell_boundary(::Type{FiltrationOfZ2Complexes}, cell, index)
+    return length(cell) <= 1 ? Int[] : [index[f] for f in combinations(cell, length(cell)-1)]
+end
+
+function _cell_boundary(::Type{FiltrationOfChainComplexes}, cell, index)
+    length(cell) <= 1 && return Pair{Int,Int}[]
+    return [index[[cell[i] for i in eachindex(cell) if i != j]] => (isodd(j) ? 1 : -1)
+            for j in eachindex(cell)]
+end
+
+function _chain_filtration(F, maxdim, ::Type{C}) where C
     highest = _generator_dimension(F)
-    if highest < 0
-        return FiltrationOfZ2Complexes(Int[], -2, Vector{Int}[], Int[], 0)
-    end
-    maxdim == -1 && return _face_complex(F, highest)
+    highest < 0 && return _empty_chain_filtration(C)
+    maxdim == -1 && return _face_complex(F, highest, C)
     (maxdim isa Integer && 0 <= maxdim <= highest) || throw(ArgumentError("maxdim out of bounds"))
-    return _face_complex(F, Int(maxdim))
+    return _face_complex(F, Int(maxdim), C)
 end
 
-function _oat_pairs(F::FiltrationOfZ2Complexes, maxdim::Int)
+_empty_chain_filtration(::Type{FiltrationOfZ2Complexes}) =
+    FiltrationOfZ2Complexes(Int[], -2, Vector{Int}[], Int[], 0)
+_empty_chain_filtration(::Type{FiltrationOfChainComplexes}) =
+    FiltrationOfChainComplexes(Int[], -2, Vector{Pair{Int,Int}}[], Int[], 0)
+
+FiltrationOfZ2Complexes(F::FiltrationOfDirectedComplexes, maxdim=-1) =
+    _chain_filtration(F, maxdim, FiltrationOfZ2Complexes)
+
+function FiltrationOfChainComplexes(F::Union{FiltrationOfSimplicialComplexes,FiltrationOfDirectedComplexes}, maxdim=-1)
+    return _chain_filtration(F, maxdim, FiltrationOfChainComplexes)
+end
+
+_coefficient_buffer(::FiltrationOfZ2Complexes) = nothing
+_coefficient_buffer(::FiltrationOfChainComplexes) = Int64[]
+
+function _append_boundary!(entries, ::Nothing, boundary, n)
+    for face in boundary
+        1 <= face <= n || throw(ArgumentError("boundary index outside the filtration"))
+        push!(entries, face - 1)
+    end
+end
+
+function _append_boundary!(entries, coefficients::Vector{Int64}, boundary, n)
+    for (face, coefficient) in boundary
+        1 <= face <= n || throw(ArgumentError("boundary index outside the filtration"))
+        push!(entries, face - 1)
+        push!(coefficients, coefficient)
+    end
+end
+
+function _oat_pairs(F::Union{FiltrationOfZ2Complexes,FiltrationOfChainComplexes}, maxdim::Int, modulus::Int=2)
     n = length(F.dimensions)
     n == length(F.birth) == length(F.boundaries) ||
         throw(ArgumentError("cell dimensions, births and boundaries differ in length"))
     maximum(F.dimensions; init=-2) <= F.dim || throw(ArgumentError("cell dimension exceeds filtration dimension"))
     offsets = Int64[0]
     entries = Int64[]
+    coefficients = _coefficient_buffer(F)
     for boundary in F.boundaries
-        for face in boundary
-            1 <= face <= n || throw(ArgumentError("boundary index outside the filtration"))
-            push!(entries, face - 1)
-        end
+        _append_boundary!(entries, coefficients, boundary, n)
         push!(offsets, length(entries))
     end
     partners = Vector{Int64}(undef, n)
@@ -90,13 +159,24 @@ function _oat_pairs(F::FiltrationOfZ2Complexes, maxdim::Int)
     Libdl.dlopen(_oat_library()) do lib
         version = ccall(Libdl.dlsym(lib, :simplicial_oat_abi_version), UInt32, ())
         version == 1 || error("Unsupported Simplicial OAT ABI version $version")
-        status = ccall(Libdl.dlsym(lib, :simplicial_oat_pairs), Cint,
-            (UInt64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, UInt64, Ptr{Int64},
-             Int64, Ptr{Int64}, Ptr{UInt8}, UInt64),
-            n, F.dimensions, F.birth, offsets, length(entries), entries, maxdim,
-            partners, message, length(message))
+        status = if coefficients === nothing
+            ccall(Libdl.dlsym(lib, :simplicial_oat_pairs), Cint,
+                (UInt64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, UInt64, Ptr{Int64},
+                 Int64, Ptr{Int64}, Ptr{UInt8}, UInt64),
+                n, F.dimensions, F.birth, offsets, length(entries), entries, maxdim,
+                partners, message, length(message))
+        else
+            entry = Libdl.dlsym_e(lib, :simplicial_oat_pairs_field_v1)
+            entry == C_NULL && error("This OAT library predates coefficient field selection. Install the current artifact or rebuild the native library.")
+            ccall(entry, Cint,
+                (UInt64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, UInt64, Ptr{Int64}, Ptr{Int64},
+                 UInt64, Int64, Ptr{Int64}, Ptr{UInt8}, UInt64),
+                n, F.dimensions, F.birth, offsets, length(entries), entries, coefficients,
+                modulus, maxdim, partners, message, length(message))
+        end
         if status != 0
-            reason = String(message[1:findfirst(iszero, message)-1])
+            stop = something(findfirst(iszero, message), length(message)+1)
+            reason = String(message[1:stop-1])
             status == 1 && throw(ArgumentError(reason))
             error(reason)
         end
@@ -111,8 +191,8 @@ function _interval_endpoint(time::Int)
     return value
 end
 
-function _intervals(F::FiltrationOfZ2Complexes, maxdim::Int, empty_columns::Int)
-    pairs = _oat_pairs(F, maxdim)
+function _intervals(F, maxdim::Int, empty_columns::Int, modulus::Int)
+    pairs = _oat_pairs(F, maxdim, modulus)
     isempty(pairs) && return PersistenceIntervalsType()
     bars = [Tuple{Int,Union{Int,Nothing}}[] for _ in 0:maxdim]
     for (i, p) in enumerate(pairs)
@@ -130,46 +210,66 @@ function _intervals(F::FiltrationOfZ2Complexes, maxdim::Int, empty_columns::Int)
     end
 end
 
-function PersistenceIntervals(F::FiltrationOfSimplicialComplexes, maxdim=Inf, baseFileName::String="Temp")::PersistenceIntervalsType
+function _generator_intervals(F, maxdim, modulus::Int, empty_columns::Int)
     d = _homology_dimension(maxdim, _generator_dimension(F))
-    return _intervals(_face_complex(F, d+1), d, 0)
+    if modulus == 2
+        return _intervals(_face_complex(F, d+1), d, empty_columns, modulus)
+    end
+    return _intervals(_face_complex(F, d+1, FiltrationOfChainComplexes), d, empty_columns, modulus)
 end
 
-function PersistenceIntervals(F::FiltrationOfDirectedComplexes, maxdim=Inf)::PersistenceIntervalsType
-    d = _homology_dimension(maxdim, _generator_dimension(F))
-    return _intervals(_face_complex(F, d+1), d, 2)
+function PersistenceIntervals(F::FiltrationOfSimplicialComplexes, maxdim=Inf, baseFileName::String="Temp"; field=2)::PersistenceIntervalsType
+    return _generator_intervals(F, maxdim, _homology_field(field), 0)
 end
 
-function PersistenceIntervals(F::FiltrationOfZ2Complexes, maxdim=Inf)::PersistenceIntervalsType
-    return _intervals(F, _homology_dimension(maxdim, F.dim), 2)
+function PersistenceIntervals(F::FiltrationOfDirectedComplexes, maxdim=Inf; field=2)::PersistenceIntervalsType
+    return _generator_intervals(F, maxdim, _homology_field(field), 2)
 end
 
-"""Compute the ordinary Betti numbers over F₂, starting with dimension zero."""
-function BettiNumbers(K::AbstractSimplicialComplex)::Vector{Int}
-    return [size(bars, 1) for bars in PersistenceIntervals(FiltrationOfSimplicialComplexes(K))]
+function PersistenceIntervals(F::FiltrationOfZ2Complexes, maxdim=Inf; field=2)::PersistenceIntervalsType
+    _require_binary_field(field)
+    return _intervals(F, _homology_dimension(maxdim, F.dim), 2, 2)
 end
 
-function BettiNumbers(K::DirectedComplex, maxdim=Inf)::Vector{Int}
+function PersistenceIntervals(F::FiltrationOfChainComplexes, maxdim=Inf; field=2)::PersistenceIntervalsType
+    return _intervals(F, _homology_dimension(maxdim, F.dim), 2, _homology_field(field))
+end
+
+"""
+    BettiNumbers(K; field=2)
+    BettiNumbers(directed_complex, maxdim=Inf; field=2)
+
+Compute ordinary Betti numbers of a single complex. The entry `d+1` is the
+Betti number in degree `d`. For a directed complex, `maxdim` caps the
+reported degrees. Choose the finite field F₂ (default), a prime integer
+`field=p` up to `2^31 - 1` for Fₚ, or `field=:rational` for exact ℚ.
+See [`PersistenceIntervals`](@ref) for filtered input.
+"""
+function BettiNumbers(K::AbstractSimplicialComplex; field=2)::Vector{Int}
+    return [size(bars, 1) for bars in PersistenceIntervals(FiltrationOfSimplicialComplexes(K); field)]
+end
+
+function BettiNumbers(K::DirectedComplex, maxdim=Inf; field=2)::Vector{Int}
+    modulus = _homology_field(field)
     K.dim < 0 && return Int[]
     if maxdim != Inf && !(maxdim isa Integer && 0 <= maxdim <= K.dim)
         throw(ArgumentError("invalid homology dimension"))
     end
-    return [size(bars, 1) for bars in PersistenceIntervals(FiltrationOfDirectedComplexes(K), maxdim)]
+    return [size(bars, 1) for bars in _generator_intervals(FiltrationOfDirectedComplexes(K), maxdim, modulus, 2)]
 end
 
 """
-    DowkerPersistentintervals(A,maxdensity=1,maxdim=Inf,baseFileName="Temp")
+    DowkerPersistentintervals(A, maxdensity=1, maxdim=Inf, baseFileName="Temp"; field=2)
 
-    Usage: Intervals, GraphDensity=DowkerPersistentintervals(A, maxdensity,maxdim);
-
-    This function computes persistent intervals of a Dowker complex of a matrix A
-    maxdensity is a real number in the interval (0,1] that 'truncates' the filtration at the graph density maxdensity
-    maxdim is the maximal dimension of the homology that we want to compute
+Return `(intervals, graph_density)` for the [`DowkerComplex`](@ref) of `A`.
+`maxdensity` truncates the filtration, and `maxdim` bounds the homology
+degree. Each entry in `graph_density` corresponds to one retained filtration
+step. Choose F₂ (default), a prime integer `field=p` up to `2^31 - 1` for Fₚ,
+or `field=:rational` for exact ℚ.
 """
-function  DowkerPersistentintervals(A,maxdensity=1,maxdim=Inf,baseFileName::String="Temp")
-  N_vertices=size(A,1);
-  D, GraphDensity=DowkerComplex(A,maxdensity);
-  return PersistenceIntervals(D, maxdim, baseFileName),  GraphDensity;
+function DowkerPersistentintervals(A, maxdensity=1, maxdim=Inf, baseFileName::String="Temp"; field=2)
+    filtration, density = DowkerComplex(A, maxdensity)
+    return PersistenceIntervals(filtration, maxdim, baseFileName; field), density
 end
 
 
@@ -181,11 +281,12 @@ end
 
 
 """
-    Intervals2Bettis(intervals, nsteps, maxdim=length(intervals)-1)
+    Intervals2Bettis(intervals, nsteps, maxdim=max(0, length(intervals)-1))
 
-Return the Betti numbers in positive degrees at each filtration step. Row
-`d` contains the curve for degree `d`. A bar is alive from birth up to,
-and excluding, its death step.
+Return an integer matrix of Betti numbers in positive degrees at integer
+filtration steps `1:nsteps`. Entry `[d, step]` counts intervals in degree
+`d` with `birth <= step < death`. The coefficient field comes from the
+provided persistence intervals.
 """
 function Intervals2Bettis(intervals::PersistenceIntervalsType, nsteps::Int, maxdim::Int=-2)::Matrix{Int}
     maxdim == -2 && (maxdim = max(0, length(intervals)-1))

@@ -1,53 +1,48 @@
-"DirectedCodeword is the type that encodes (ordered) sequences of vertices"
-DirectedCodeword=Vector{TheIntegerType}
+"""
+    DirectedCodeword
+
+Vector of `Int16` vertex labels in the order of a directed face.
+"""
+const DirectedCodeword = Vector{TheIntegerType}
+
+"Empty directed face as a `DirectedCodeword`. Use a new vector for mutable inputs."
 const EmptyDirectedCodeword=DirectedCodeword();
 
-" issubsequence(a,b) a.k.a. <=(a,b)  determines if the sequence a is a subsequence of sequence b"
-function <=(a::DirectedCodeword,b::DirectedCodeword)::Bool
-# This function is written very ugly, to optimize it for speed..
-        Na=length(a); if Na==0; return true end
-        Nb=length(b);
-        if Nb<Na; return false ; end
-        if Nb==Na return a==b; end
+"""
+    issubsequence(a, b)
 
-        # here the variable a_membership indicates if the appropriate member of b is a member of a.
-        # The reason for this akward loop is to preserve the ordering
-        result=false;
-        b_pos=0; # this is the position of the previous  element of the sequence a in the sequence b
-        current_a_element_found_in_b=false; # define it outside of the loop
-        for a_pos=1:Na
-            current_a_element=a[a_pos];
-            current_a_element_found_in_b=false;
-            b_pos+=1;
-            while b_pos<=Nb;
-                if current_a_element==b[b_pos];
-                    current_a_element_found_in_b=true ;
-                     break
-                else b_pos+=1;
-                end
-            end # while b_pos<=Nb;
-            if !current_a_element_found_in_b ; return false; end
+Return whether the vertices of `a` occur in order in `b`.
+For example, `issubsequence([2, 4], [2, 3, 4])` is `true`.
+"""
+function issubsequence(a::AbstractVector{<:Integer}, b::AbstractVector{<:Integer})
+    length(a) > length(b) && return false
+    remaining = iterate(a)
+    for vertex in b
+        remaining === nothing && return true
+        next_vertex, state = remaining
+        vertex == next_vertex && (remaining = iterate(a, state))
+    end
+    return remaining === nothing
+end
 
-        end # for a_pos=1:Na
-return current_a_element_found_in_b
-end # function <=
 
-" The following name added for compartibility with the older code" 
-issubsequence(a::DirectedCodeword,b::DirectedCodeword)=(<=(a,b))::Bool
+
+
 
 """
-Usage: a<b
-This boolean operation returns true if a is a proper subsequence of b.
+    DirectedComplex(faces)
+    DirectedComplex(K::SimplicialComplex)
+    DirectedComplex(A::Union{Matrix{Float64},Matrix{Int}})
 
+Construct a complex whose faces are the subsequences of the given ordered
+faces. Supply a vector of `DirectedCodeword` values or a vector of `Vector{Int}`
+values. A face must use distinct vertex labels. Vertex order distinguishes
+faces such as `[1, 2]` and `[2, 1]`. Use `face in D` to test membership.
+
+Constructing from a simplicial complex orders each facet by increasing vertex
+label. Constructing from a matrix uses the column permutation that sorts each
+row, as returned by [`Matrix2Permutations`](@ref).
 """
-<(a::DirectedCodeword,b::DirectedCodeword)=(length(a)<length(b) && <=(a,b) )::Bool;
->(a::DirectedCodeword,b::DirectedCodeword)= (length(a)>length(b) && <=(b,a) )::Bool;
->=(a::DirectedCodeword,b::DirectedCodeword)=(b<=a)::Bool;
-
-
-
-
-
 mutable struct DirectedComplex
     facets::Array{DirectedCodeword,1}  # the maximal faces ordered by the weights (in the increasing order)
     dimensions::Array{Int,1} # the dimensions of the facets (ith dimension corresponds to the ith facet in facets)
@@ -56,18 +51,18 @@ mutable struct DirectedComplex
     vertices::CodeWord 	# the set of all vertices that show up in the simplicial complex
 "This is the constructor for the DirectedComplex type."
      function DirectedComplex(ListOfSequences::Array{DirectedCodeword,1})
-             if isempty(ListOfSequences)||(ListOfSequences==Any[]) # This is the case of the void (or null) Complex
+             if isempty(ListOfSequences) # This is the case of the void (or null) Complex
                  new(DirectedCodeword[], Int[], -2, 0, CodeWord())
              elseif ListOfSequences==[DirectedCodeword([])]  #  the irrelevant complex with empty vertex set
-                 new(ListOfSequences,[-1],-1,1,emptyset)
+                 new(ListOfSequences,[-1],-1,1,CodeWord())
              else
                  # First, we sort the facets by legth:
                  facets=sort(ListOfSequences, by=length); Nfacets=length(facets)
                  # After ordering by length, check from first to last whether it is included in some later sequence
-                 redundant_word_indexes=[]
+                 redundant_word_indexes=Int[]
                  for i=1:Nfacets
                           for j=i+1:Nfacets
-                               if  <=(facets[i],facets[j])
+                               if issubsequence(facets[i], facets[j])
                                    push!(redundant_word_indexes, i)
                                    break
                                end
@@ -122,10 +117,11 @@ end
 # end
 
 """
-  function  Matrix2Permutations(A::Matrix)::Matrix
-  This utility function takes a matrix A of real numbers and returns the matrix RowOrdering of integers, so that
-  RowOrdering[i,j] = the order of the element A[i,j] in the i-th row of A
-  Usage: RowOrdering=Matrix2Permutations(A);
+    Matrix2Permutations(A::Matrix)
+
+Return the distinct row orderings of `A` as a matrix of one-based column
+indices. Each row comes from `sortperm` applied to the corresponding input row,
+so tied values are ordered by increasing column index.
 """
 function  Matrix2Permutations(A::Matrix)::Matrix{Int}
     RowOrdering = zeros(Int,size(A));
@@ -135,11 +131,6 @@ end # function  Matrix2Permutations(A)
 
 
 
-"""
-DirectedComplex(A::Union{Matrix{Float64},Matrix{Int}})::DirectedComplex
-This function takes a matrix (of integers or Floats and produces a directed complex )
-
-"""
 function DirectedComplex(A::Union{Matrix{Float64},Matrix{Int}})::DirectedComplex
   RowOrdering=Matrix2Permutations(A);
   return DirectedComplex([DirectedCodeword(RowOrdering[i,:]) for i=1:size(RowOrdering,1)])

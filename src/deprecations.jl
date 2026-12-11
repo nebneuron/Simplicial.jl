@@ -2,3 +2,4 @@
 @deprecate Bicomplex polar_complex
 @deprecate Alexander_dual alexander_dual
 @deprecate PseudoMonomialType pseudomonomialtype
+@deprecate CanonicalForm canonical_form

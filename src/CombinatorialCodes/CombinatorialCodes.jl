@@ -1,21 +1,23 @@
 """
     abstract type AbstractCombinatorialCode{T<:Integer}
 
-The abstract parent class for concrete implements of *combinatorial codes*.
+Abstract supertype of combinatorial codes with integer vertex labels of type `T`.
 """
 abstract type AbstractCombinatorialCode{T} <: AbstractFiniteSetCollection{T} end
 
 ################################################################################
 ### Generic implementations of basic operations
 ################################################################################
-### This funcion is broken in Julia 1 please fix!
 function show(io::IO, C::AbstractCombinatorialCode)
-    print(io, "Code on [", maximum(vertices(C)) ,"] with ", length(C), " words")
+    vertex_set = vertices(C)
+    print(io, "Code on [", isempty(vertex_set) ? 0 : maximum(vertex_set), "] with ", length(C), " words")
 end
 function show(io::IO, ::MIME"text/plain", C::AbstractCombinatorialCode)
     println(io, typeof(C))
-    println(io, "  Code on [", maximum(vertices(C)) ,"] with ", length(C), " words")
-    println(io, "  C = {", join(C, ", "), "}")
+    print(io, "  ")
+    show(io, C)
+    println(io)
+    println(io, "  C = {", join((_format_face(word) for word in C), ", "), "}")
 end
 # function show(io::IO, C::AbstractCombinatorialCode)
 #    if !get(io, :compact, false)
@@ -35,26 +37,23 @@ end
 """
     CombinatorialCode{T<:Integer}
 
-A collection of subsets of ``[n] = {1,...,n}``. Codewords are stored as
-`Set{T}` objects in an array.
+A collection of subsets of an ambient set of integer vertex labels.
+Codewords are stored as `Set{T}` objects.
 
 # Constructors
 
-    CombinatorialCode(itr, [vertices=union(itr...)])
+    CombinatorialCode(words[, vertices])
 
-Collects the unique elements of iterable collection `itr` as codewords. Optional argument
-`vertices` allows creation of trivial neurons, i.e. neurons which never fire. The vertices
-are of type `eltype(vertices)`; if `vertices` is empty, the type `TheIntegerType` will be
-used. Words are stored in graded reverse lexicographic order by their binary vector
-representation  (see [`lessequal_GrRevLex`](@ref)).
+Collect unique codewords. The default vertex set is the union of the words.
+Supply `vertices` explicitly to include labels absent from every word. All
+word labels must belong to that set. The label types are promoted to a
+common integer type, with `TheIntegerType` used for an empty vertex set.
+Iteration follows [graded reverse lexicographic order](@ref lessequal_GrRevLex).
 
     CombinatorialCode(B::AbstractMatrix{Bool}; order="rows")
 
-Interprets rows of matrix `B` as codewords. Keyword argument `order` is either `"rows"` or
-`"cols"` to specify whether rows of `B` or columns of `B` should be interpreted as
-codewords. Defaults to using `TheIntegerType` for vertices unless `B` is *very* large, in
-which case smalles useable integer type is used.
-
+Interpret each row of `B` as a codeword, with columns numbered from one.
+Pass `order="cols"` to interpret the columns as words and number the rows.
 """
 mutable struct CombinatorialCode{T} <: AbstractCombinatorialCode{T}
     words::Vector{Set{T}}   # codewords stored in GrRevLex order
@@ -79,7 +78,7 @@ mutable struct CombinatorialCode{T} <: AbstractCombinatorialCode{T}
             weights = map(length, L)
             # since words are in GrRevLex order, a given set can only be contained in a set later in the list.
             maximal_idx = [all(s -> !issubset(L[i], s), L[i+1:end]) for i = 1:length(L)]
-            new{T}(L, weights, maximum(weights), minimum(weights), length(L), V, find(maximal_idx))
+            new{T}(L, weights, maximum(weights), minimum(weights), length(L), V, findall(maximal_idx))
         end
     end
 end
@@ -113,11 +112,11 @@ Returns the vertex set of `C` as a `Set`
 vertices(C::CombinatorialCode) = C.vertices
 
 """
-    in(sigma::itr, C::CombinatorialCode)
+    in(sigma, C::CombinatorialCode)
 
-True if `sigma` is a codeword in `C`
+Return whether `sigma` is a codeword in `C`.
 """
-in(sigma, C::CombinatorialCode) = sigma in C.words
+in(sigma, C::CombinatorialCode) = Set(sigma) in C.words
 
 """
     link(code, sigma, tau=[])
@@ -127,12 +126,9 @@ defined by
 
 ``link_{σ,τ}(C) = {ρ ⊆ [n] : ρ ∩ σ = ρ ∩ τ = ∅, ρ ∪ σ ∈ C}``
 """
-function link(C::CombinatorialCode, sigma, tau=[])
-    new_words = filter(c -> issubset(sigma, c) && (isempty(tau) || isempty(intersect(tau, c))), C)
-    if isempty(new_words)
-        println("ERROR!! $sigma is not a sub-codeword, and/or ($sigma,$tau) is a combinatorial relation")
-    end
-    return CombinatorialCode([setdiff(c, sigma) for c in new_words], vertices(C))
+function link(C::CombinatorialCode{T}, sigma, tau=()) where T
+    words = [setdiff(c, sigma) for c in C.words if issubset(sigma, c) && isdisjoint(tau, c)]
+    return CombinatorialCode{T}(words, copy(vertices(C)))
 end
 
 """
@@ -154,45 +150,34 @@ end
 
 In-place version [`add`](@ref). Returns the resulting code.
 """
-function add!(C::CombinatorialCode, sigma)
-    # a || expr is shorthand for if !a; expr; end
-    issubset(sigma, vertices(C)) || throw(DomainError("Can't add codeword: sigma ($sigma) is not a subset of V ($(vertices(C)))"))
-    sigma in C && return C
-    c = CodeWord(sigma)
-    idx = searchsortedlast(C.words, c, lt=lessequal_GrRevLex)
-    # check if c is a maximal codeword
-    is_max = !any(s -> issubset(c, s), C.words) #no existing codeword contains c
-    insert!(C.words, idx, c) # add the word to the list
-    insert!(C.weights, idx, length(c)) # add its weight
-    C.MaximumWeight = max(C.MaximumWeight, length(c)) # update the extrema
-    C.Minimumweight = min(C.Minimumweight, length(c))
-    C.Nwords = C.Nwords + 1 # increment the counter
-    if is_max
-        # if sigma is a maximal codeword, we need to add its index to the list of maximal
-        # words.
-        max_idx = searchsortedlast(a, idx)
-        insert!(a, max_idx, idx)
-    end
-    # the maximal codewords appearing later than sigma in the list have their index shifted
-    C.maximal_idx[C.maximal_idx > idx] += 1 # words that appear later than c got their index shifted by 1.
+add!(C::CombinatorialCode, sigma) = _replace_words!(C, add(C, sigma))
+
+function _replace_words!(C::CombinatorialCode{T}, updated::CombinatorialCode{T}) where T
+    C.words = updated.words
+    C.weights = updated.weights
+    C.MaximumWeight = updated.MaximumWeight
+    C.Minimumweight = updated.Minimumweight
+    C.Nwords = updated.Nwords
+    C.maximal_idx = updated.maximal_idx
     return C
 end
 
 """
-    del(C, tau)
+    del(C::CombinatorialCode, tau)
 
-Compute the deletion of `sigma` from `C`. Returns a new `CombinatorialCode` with the same vertex set.
+Delete the labels in `tau` from every codeword, returning a new code on the
+same ambient vertex set.
 
 The deletion is defined by ``del_τ(C) = {σ ∖ τ : σ ∈ C}``
 """
-del(C::CombinatorialCode, tau) = CombinatorialCode([setdiff(c, tau) for c in C], vertices(C))
+del(C::CombinatorialCode{T}, tau) where T = CombinatorialCode{T}([setdiff(c, tau) for c in C], copy(vertices(C)))
 
 """
     del!(C, tau)
 
 In-place version of `del`. Returns the resulting code.
 """
-del!(C::CombinatorialCode, tau) = _NI("del!(::$(typeof(C)), tau)")
+del!(C::CombinatorialCode, tau) = _replace_words!(C, del(C, tau))
 # function del!(C::CombinatorialCode, tau)
 #     issubset(tau, vertices(C)) && throw(DomainError("Can't delete codeword: tau ($(tau)) is not a subset of V ($(vertices(C)))"))
 #     !any(s -> issubset(tau, s), C) && return C
@@ -209,10 +194,10 @@ end
 
 """
     matrix_form(C::CombinatorialCode)
-A `BitMatrix` representation of a code, with rows as codewords.
-Order of returned codewords matches that in `C.words`; assuming no one has been messing
-around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
-Columns correspond to the sorted vertex set, including unused vertices.
+
+Return a `BitMatrix` with a row for each codeword in iteration order and a
+column for each ambient vertex in increasing label order, including unused
+vertices.
 """
 function matrix_form(C::CombinatorialCode)::BitArray{2}
     if  VERSION>= v"0.7.0" || C.Nwords<2
@@ -231,11 +216,8 @@ end
 """
     sparse_matrix_form(C::CombinatorialCode)
 
-A `SparseMatrixCSC` representation of `C` with `Bool` entries; rows as codewords.
-
-Order of returned codewords matches that in `C.words`; assuming no one has been messing
-around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
-
+Return the sparse Boolean representation of `C` with the same row and
+column order as [`matrix_form`](@ref).
 """
 function sparse_matrix_form(C::CombinatorialCode)
     V = sort!(collect(vertices(C)))
@@ -252,13 +234,15 @@ end
 """
     transpose(C::CombinatorialCode)
 
-The code obtained by transposing the matrix form of a code.
-
-Usage: `C1 = transpose(C)` or `C1 = C'`
+Construct a code from the rows of the transposed matrix form of `C`.
 """
 transpose(C::CombinatorialCode) = CombinatorialCode(transpose(matrix_form(C)))
 
-# This is a function that detects if the code has the empty set:
+"""
+    HasEmptySet(C::CombinatorialCode)
+
+Return whether the empty set is a codeword of `C`.
+"""
 HasEmptySet(code::CombinatorialCode)=in(emptyset,code)
 
 isvoid(code::CombinatorialCode)=(length(code.words)==0)

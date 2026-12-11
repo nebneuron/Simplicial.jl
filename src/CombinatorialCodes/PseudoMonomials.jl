@@ -1,6 +1,9 @@
 
 """
-    A Pseudomonomial is a polynomial of the form ``∏_{i∈σ} x_i ∏_{j∈τ} (1 - x_j)``
+    Pseudomonomial(x, y)
+
+Represent the product of factors `xᵢ` for labels in `x` and `(1 - xⱼ)` for
+labels in `y`. Supply two `CodeWord` sets or two vectors of vertex labels.
 """
 struct Pseudomonomial
 	x::CodeWord
@@ -14,7 +17,9 @@ struct Pseudomonomial
 end
 
 """
-degree(pm) returns the total degree of a pseudomonomial pm
+    degree(p::Pseudomonomial)
+
+Return the total number of factors of `p`.
 """
 function degree( pm:: Pseudomonomial)::Int
 return length(pm.x)+ length(pm.y)
@@ -22,9 +27,10 @@ end
 
 
 """
-iszero(p) determines if the psudomonomial is in fact equal to zero,
-in other words,  p.x and p.y have a non-empty intersection
-Note that this implementation is somewhat faster then the obvious naive implementation= !isempty(intersect(p.x,p.y))
+    iszero(p::Pseudomonomial)
+
+Return whether `p` vanishes on every Boolean input. This holds when the
+positive and complementary factor sets intersect.
 """
 function iszero(p::Pseudomonomial)::Bool
 if isempty(p.x) return false end
@@ -40,10 +46,10 @@ end
 
 
 """
-vanishes_at(p, c)
-This checks if the pseudomonomial p evaluates to zero at x=binary_vector_form(c)
-Note that this longish implementation is optimized for speed and memory
-Otherwise we could have just done return !(isempty(intersect(p.y,c))) || !(issubset(p.x,c)  )
+    vanishes_at(p::Pseudomonomial, c::CodeWord)
+
+Return whether `p` evaluates to zero on the Boolean input with labels in
+`c` set to one and every other label set to zero.
 """
 function vanishes_at(p::Pseudomonomial, c::CodeWord)::Bool
     # if any element in C is in p.y return true
@@ -130,15 +136,15 @@ end
 
 
 """
-    Pseudomonomialtype(p::Pseudomonomial)
-Return the type of `p` as classified in [the neural ring
-paper](https://arxiv.org/abs/1212.4201) as an `Int`.
+    pseudomonomialtype(p::Pseudomonomial)
+Return the type of `p` as an `Int`, using the classification in
+[The Neural Ring](https://doi.org/10.1007/s11538-013-9860-3).
 Type I:   ``σ ≠ ∅, τ = ∅``
 Type II:  ``σ ≠ ∅, τ ≠ ∅``
 Type III: ``σ = ∅, τ ≠ ∅``
 Returns `0` if `p` does not match one of the above.
 """
-function Pseudomonomialtype(p::Pseudomonomial)::Int
+function pseudomonomialtype(p::Pseudomonomial)::Int
     l1=isempty(p.x); l2= isempty(p.y)
     if l1 && l2;  return 0; end
     if l1 && !l2; return 3; end
@@ -146,7 +152,8 @@ function Pseudomonomialtype(p::Pseudomonomial)::Int
     else return 2
     end
 end
-PseudomonomialType(p) = Pseudomonomialtype(p)
+const Pseudomonomialtype = pseudomonomialtype
+const PseudomonomialType = pseudomonomialtype
 
 # custom display for arrays of Pseudomonomials
 function show(io::IO, CF::Array{Pseudomonomial,1})
@@ -180,6 +187,12 @@ end
 ####
 
 
+"""
+    canonical_form(C::CombinatorialCode)
+
+Return the minimal pseudomonomial generators of the neural ideal of `C`.
+An empty result represents the zero ideal of the full code.
+"""
 function canonical_form(C::CombinatorialCode)::Array{Pseudomonomial,1}
 	if  C.Nwords==0  return [Pseudomonomial(Int[], Int[])]  end # i.e. the neural ideal  is all the functions
 	n=length(C.vertices);

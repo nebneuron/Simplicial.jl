@@ -1,13 +1,16 @@
 
 """
-The following type encodes a filtration of Z2 chain complexes.
-    We are going to use this to compute the homology over Z2.
-    Also, note that the conventions are a bit different here then in the GradedPoset type:
-    * We do _not_ want to have a cell of dimension (-1) here, so the dimensions are all non-negative numbers.
-    * The elements of the posets are ordered _first_ by weight and within the same weight by the dimension.
-      In particular, higher-dimensional element may apear earlier if it's weigth is smaller.
-    * the convention of how boundaries are reffered to is different from that in the GradedPoset type..
+    FiltrationOfZ2Complexes(dimensions, dim, boundaries, birth, depth)
+    FiltrationOfZ2Complexes(F::FiltrationOfDirectedComplexes, maxdim=-1)
 
+Store a filtered chain complex over F₂. Each boundary lists one-based cell
+indices with coefficient one. Repeated indices cancel modulo two. Cells have
+nonnegative dimensions and are ordered by birth, with each boundary cell
+preceding its coface. Use [`FiltrationOfChainComplexes`](@ref) for signed
+boundaries and other coefficient fields.
+
+For a directed filtration, generate the unsigned boundaries through cell
+dimension `maxdim`. The default `-1` includes every cell dimension.
 """
 struct FiltrationOfZ2Complexes
 
@@ -33,10 +36,51 @@ struct FiltrationOfZ2Complexes
 
 end  # type FiltrationOfZ2Complexes
 
+"""
+    FiltrationOfChainComplexes(dimensions, boundaries, birth)
+    FiltrationOfChainComplexes(filtration, maxdim=-1)
+
+Store a filtered chain complex with signed integer boundary coefficients.
+Each boundary is a vector of `cell => coefficient` pairs with one-based cell
+indices. Cells have nonnegative dimensions and are ordered by birth, with
+each boundary cell preceding its coface and having degree one lower.
+Coefficients for repeated indices are added in the chosen field. The
+boundary must square to zero over that field.
+
+Pass the result to [`PersistenceIntervals`](@ref) with `field=p` for a prime
+field or `field=:rational` for exact ℚ. The input coefficients remain integers
+in both cases. Over Fₚ they are reduced modulo `p`.
+
+For a simplicial or directed filtration, the constructor generates oriented
+boundaries through cell dimension `maxdim`. The default `-1` includes every
+cell dimension. The boundaries use increasing vertex order for ordinary
+simplices and the given vertex order for directed simplices.
+"""
+struct FiltrationOfChainComplexes
+    dimensions::Vector{Int}
+    dim::Int
+    boundaries::Vector{Vector{Pair{Int,Int}}}
+    birth::Vector{Int}
+    depth::Int
+end
+
+function FiltrationOfChainComplexes(dimensions, boundaries, birth)
+    length(dimensions) == length(boundaries) == length(birth) ||
+        throw(ArgumentError("cell dimensions, births and boundaries differ in length"))
+    degrees = collect(Int, dimensions)
+    columns = [collect(Pair{Int,Int}, column) for column in boundaries]
+    births = collect(Int, birth)
+    return FiltrationOfChainComplexes(degrees, maximum(degrees; init=-2), columns,
+                                      births, maximum(births; init=0))
+end
+
 
 """
-function SkeletonOfFiltration(Fz::FiltrationOfZ2Complexes, level)::FiltrationOfZ2Complexes;
-Returns the skelton of of the specified level (i.e. only facets whose dimension is at most equal to the level  )
+    SkeletonOfFiltration(F::FiltrationOfZ2Complexes, level)
+
+Return the binary chain filtration restricted to cells of dimension at
+most `level`, preserving their birth steps and renumbering boundary
+indices within the retained cells.
 """
 function SkeletonOfFiltration(Fz::FiltrationOfZ2Complexes, level)::FiltrationOfZ2Complexes;
   level == Fz.dim && return Fz
@@ -49,11 +93,12 @@ end
 
 
 """
-function PHATarray(Fz::FiltrationOfZ2Complexes)::Array{Int64,2};
-This  utility function formats Fz::FiltrationOfZ2Complexes
-into array that can be input into PHAT.
-Usage:
-A=PHATarray(Fz)
+    PHATarray(Fz::FiltrationOfZ2Complexes)
+
+Encode a binary chain filtration as a one-row `Matrix{Int64}` in the legacy
+PHAT format. Each cell contributes its one-based ID, its dimension, the
+one-based IDs in its boundary, and the terminator `-1`. The cell order
+encodes the filtration order.
 """
 function PHATarray(Fz::FiltrationOfZ2Complexes)::Array{Int64,2};
     cells = Int64[]
@@ -68,28 +113,14 @@ end
 
 
 
-function show(Fz::FiltrationOfZ2Complexes)
-  depth=Fz.depth;
- print("A fitration of depth $depth of Z_2 Complexes in max dimention $(Fz.dim)\n");
- println("_________________________________________________")
- print_with_color(:blue, "facet # ") ;print(" |");
- print_with_color(:cyan, " birth time"); print(" |") ;
- print_with_color(:green, " dimension"); print(" |") ;
- print_with_color(:light_magenta, " boundaries");
- println();
- println("_________________________________________________")
+function show(io::IO, F::FiltrationOfZ2Complexes)
+    print(io, "Filtered F₂ chain complex with ", length(F.birth), " cells and maximum dimension ", F.dim)
+end
 
-for i=1:length(Fz.birth);
-  print_with_color(:blue, "$i       ") ;print(" |");
-  print_with_color(:cyan, " $(Fz.birth[i])         "); print(" |") ;
-  print_with_color(:green, "$(Fz.dimensions[i])         "); print(" |") ;
-  if ! isempty(Fz.boundaries[i])
-    print_with_color(:light_magenta, " $((Fz.boundaries[i]))")
-  else print_with_color(:light_magenta," emptyset  ")
-  end
-
-
-  println();
- end
-println();
+function show(io::IO, ::MIME"text/plain", F::FiltrationOfZ2Complexes)
+    show(io, F)
+    println(io, "\ncell | birth | dimension | boundary")
+    for i in eachindex(F.birth, F.dimensions, F.boundaries)
+        println(io, i, " | ", F.birth[i], " | ", F.dimensions[i], " | ", F.boundaries[i])
+    end
 end

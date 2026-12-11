@@ -1,3 +1,12 @@
+"""
+    GradedPoset(D::DirectedComplex, maximaldimension=Inf, verbose=false)
+
+Record the cells and signed incidences of a directed complex through
+`maximaldimension`. The first entry of `P.dimensions` represents the empty
+face in degree `-1` for a nonvoid complex. Each incidence index is one-based
+within the cells of the preceding degree. See [`BoundaryOperator`](@ref) to
+obtain a sparse boundary matrix.
+"""
 mutable struct GradedPoset
   dimensions::Array{Int,1} # this is the list of dimensions of the graded poset. This can not be smaller then -1 (corresponding to the empty set)
   dim::Int   # the maximun of dimensions
@@ -5,18 +14,13 @@ mutable struct GradedPoset
   boundaries::Array{Array{Array{Int,1},1},1} # this is a list of lists each list enumerates the boundary one step down
                                              # an element ξ' of the poset is considered to be a boundary of ξ iff
                                              # the incidence function κ(ξ,ξ') is not equal to zero    
-  negativesigns::Array{Array{BitArray,1},1}
+  negativesigns::Vector{Vector{BitVector}}
 # here boundaries[i][j] is an array of boundaries of the j-th element in i-th dimension
 # here negativesigns[i][j] is an array that indicates if the appropriate boundaary has negative signs  
 end# GradedPoset
 
 
 
-
-"This is the constructor for theGradedPoset type from the  DirectedComplex type.
-The way it works, it starts at the top sequences, and iteratively takes the subsequences
-"
- 
 
 function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
   if maximaldimension == Inf
@@ -29,18 +33,18 @@ function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
 
   dimensions = collect(-1:maxdim);
   Ndimensions = length(dimensions);
-  boundaries = (VERSION < v"0.7.0")  ?  Array{Array{Array{Int,1},1},1}(Ndimensions) :    Array{Array{Array{Int,1},1},1}(undef, Ndimensions);   
-  negativesigns = (VERSION < v"0.7.0")  ? Array{Array{BitArray,1},1}(Ndimensions) :  Array{Array{BitArray,1},1}(undef , Ndimensions);
+  boundaries = Vector{Vector{Vector{Int}}}(undef, Ndimensions)
+  negativesigns = Vector{Vector{BitVector}}(undef, Ndimensions)
   for i = 1:Ndimensions;
-    boundaries[i] = [];
-    negativesigns[i] = []
+    boundaries[i] = Vector{Int}[]
+    negativesigns[i] = BitVector[]
   end
   Nelements = ones(Int,Ndimensions);
   maxdim < 0 && return GradedPoset(dimensions, maxdim, Nelements, boundaries, negativesigns)
 # set everything for the 0-dimensional things
   Nelements[2] = length(D.vertices);    
-  negativesigns[2] =  (VERSION < v"0.7.0")  ?   Array{BitArray,1}(Nelements[2]) :   Array{BitArray,1}(undef, Nelements[2]); 
-  boundaries[2] =  (VERSION < v"0.7.0")  ?  Array{Array{Int,1},1}(Nelements[2])  :  Array{Array{Int,1},1}( undef, Nelements[2]);
+  negativesigns[2] = Vector{BitVector}(undef, Nelements[2])
+  boundaries[2] = Vector{Vector{Int}}(undef, Nelements[2])
   for i = 1:Nelements[2];
     negativesigns[2][i] = falses(1);
     boundaries[2][i] = ones(Int,1);
@@ -62,7 +66,7 @@ function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
    currentsequences = unique(currentsequences)
    Nelements[curdimecounter] = length(currentsequences) #count all sequences of the current dimension
    boundaries[curdimecounter] =   (VERSION < v"0.7.0") ? Array{Array{Int,1},1}(Nelements[curdimecounter]) : Array{Array{Int,1},1}(undef, Nelements[curdimecounter]);
-   negativesigns[curdimecounter] =  (VERSION < v"0.7.0") ? Array{BitArray,1}(Nelements[curdimecounter]) : Array{BitArray,1}(undef, Nelements[curdimecounter]);
+   negativesigns[curdimecounter] = Vector{BitVector}(undef, Nelements[curdimecounter])
       
 
    " now we have previous sequences -- n-1 chains, and current sequences -- n chains
@@ -91,7 +95,7 @@ function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
 
 
    if verbose
-     print_with_color(:red, "in length $(currentlength)"); println(" there are $(Nelements[curdimecounter]) sequences:")
+     println("In length $(currentlength) there are $(Nelements[curdimecounter]) sequences:")
      for m = 1:length(currentsequences);
        print("sequence $m : ");
        println(currentsequences[m]);
@@ -99,7 +103,7 @@ function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
      println("with the following boundary sequences:")
 
      for m = 1: length(previoussequences);
-       print_with_color(:blue, "sequence $m : ");
+       print("sequence $m : ");
        println(previoussequences[m]);
      end
    end
@@ -119,9 +123,18 @@ end
 
 
 
+"""
+    BoundaryOperator(P::GradedPoset, k)
+
+Return the sparse integer boundary matrix from degree `k` to degree `k-1`.
+Columns correspond to degree-`k` cells and rows to degree-`k-1` cells.
+Deleting the `j`-th vertex contributes the sign `(-1)^(j-1)`.
+In degree zero this is the augmentation to the empty face.
+"""
 function BoundaryOperator(P::GradedPoset,k)::SparseMatrixCSC{Int64,Int64}
 # assert(issubset([k, k-1],P.dimensions)) # assert is discouraged in julia 1.0 and later....
-k_ind = findfirst(P.dimensions.==k)
+k_ind = findfirst(==(k), P.dimensions)
+(k_ind === nothing || k_ind == 1) && throw(ArgumentError("no boundary operator in degree $k"))
 d = spzeros(Int, P.Nelements[k_ind-1],P.Nelements[k_ind]);
 
 for m = 1:P.Nelements[k_ind];
@@ -137,19 +150,15 @@ end
 
 
 """
-beta=BettiNumbers_naive_method(D::DirectedComplex,maximaldimension=Inf)
+    BettiNumbers_naive_method(D, maximaldimension=Inf; field=:real)
 
-This function returns the Betti numbers of the homology of a (so far only pure) directed complex
-This is a very crude way to compute directed homology -- this does not use any tricks,
-just the definition and the built-in rank function that may fail to work properly on large enough matrices.
-Use with caution. Works as prescribed on small enough complexes.
-
-Here the length of beta is equal to maximaldimension+1,
-beta[1] is 0-th Betti number  and beta[P.dim+1] is the P.dim-dimensional Betti number
-maximaldimension is an optional parameter to restrict the maximal possible dimension of homology to compute
-
+Compute directed Betti numbers using numerical ranks of dense real boundary
+matrices by default. A prime field order or `field=:rational` selects the exact
+[`BettiNumbers`](@ref) computation over that field.
 """
-function BettiNumbers_naive_method(D::DirectedComplex, maximaldimension=Inf)::Vector{Int}
+function BettiNumbers_naive_method(D::DirectedComplex, maximaldimension=Inf; field=:real)::Vector{Int}
+ field === :real || return BettiNumbers(D, maximaldimension; field)
+ D.dim < 0 && return Int[]
 
  if (maximaldimension == Inf) || (maximaldimension == D.dim)
     maxdim = D.dim;
@@ -161,11 +170,11 @@ function BettiNumbers_naive_method(D::DirectedComplex, maximaldimension=Inf)::Ve
  P =GradedPoset(D, maxdim);
  beta = zeros(Int,maxdim+1);
 
- rank_d_n = rank(full(BoundaryOperator(P,0)));
+ rank_d_n = rank(Matrix(BoundaryOperator(P,0)));
  for n = 0:maxdim;
    dim_C_n = P.Nelements[n+2];
    if n < P.dim
-     rank_d_nplus1 = rank(full(BoundaryOperator(P,n+1)));
+     rank_d_nplus1 = rank(Matrix(BoundaryOperator(P,n+1)));
      beta[n+1] = dim_C_n-rank_d_n - rank_d_nplus1
      rank_d_n = rank_d_nplus1
    else

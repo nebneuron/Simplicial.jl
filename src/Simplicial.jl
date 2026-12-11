@@ -1,11 +1,14 @@
-__precompile__(true)
 module Simplicial
-using Combinatorics, Graphs
-import Pkg
 
-# used in package
-import IterTools: chain, distinct, product, subsets
-import Combinatorics: combinations
+using Combinatorics: Combinatorics, combinations, permutations, powerset
+using Graphs: Graph, add_edge!, maximal_cliques
+using IterTools: distinct, subsets
+import IterTools: product
+using LinearAlgebra: dot, rank
+using Random: randperm
+using SparseArrays: SparseMatrixCSC, sparse, spzeros
+import Libdl
+import Pkg
 
 # methods to extend
 import Base: in, ==, <=, >=, <, >,*, show, push!, transpose, iszero,
@@ -14,85 +17,45 @@ import Base: in, ==, <=, >=, <, >,*, show, push!, transpose, iszero,
              max,
              setdiff
 
-    # because of the changes in   julia version >=0.7
-    # we introduce these backward compartibility fixes below
- if VERSION>= v"0.7.0"
-       print_with_color=printstyled
-       if pwd()=="/Users/vladimiritskov/Documents/GitHub/Simplicial.jl/src"
-             const PATHOF_Simplicial= pwd()
-      else
-            const PATHOF_Simplicial=dirname(pathof(Simplicial))
-      end
-       using DelimitedFiles, SparseArrays, LinearAlgebra, Test, Libdl, Random
-       Void=Cvoid     # make it possible to call c functions like it wa from 0.6
-       export Void
-       full=Array
-       is_linux()=Sys.islinux()
-       is_windows()=Sys.iswindows()
-       is_apple()=Sys.isapple()
-       find=findall # make up for this horrible decision of deprecating the find function that was made under the pressure of mathworks goons
-       export is_linux, is_windows, is_apple
+const PATHOF_Simplicial = @__DIR__
+const Void = Cvoid
+const is_linux = Sys.islinux
+const is_windows = Sys.iswindows
+const is_apple = Sys.isapple
+export Void, is_linux, is_windows, is_apple
 
-  else
-  const PATHOF_Simplicial= Pkg.dir("Simplicial")*"/src"
-  findall=find
-  end
+include("core.jl")
+include("utilities/auxiliaryoperations.jl")
 
+include("CombinatorialCodes/CombinatorialCodes.jl")
+include("CombinatorialCodes/CodeOperations.jl")
+include("CombinatorialCodes/PseudoMonomials.jl")
+include("CombinatorialCodes/morphisms.jl")
+include("CombinatorialCodes/examples_of_codes.jl")
 
+include("SimplicialComplexes/SimplicialComplex.jl")
+include("SimplicialComplexes/ExampleSimplicialComplexes.jl")
+include("SimplicialComplexes/FiltrationOfSimplicialComplexes.jl")
+include("SimplicialComplexes/SimplicialComplexOperations.jl")
+include("plotting/PlottingFunctions.jl")
 
+include("DirectedComplexes/DirectedComplex.jl")
+include("DirectedComplexes/FiltrationOfDirectedComplexes.jl")
+include("DirectedComplexes/Posets.jl")
+include("DirectedComplexes/EulerCharacteristic.jl")
+include("utilities/subset_of_a_sequence.jl")
+include("utilities/IntersectionsOfSequences.jl")
 
+include("HomologyComputations/FiltrationOfZ2Complexes.jl")
+include("HomologyComputations/OATLibrary.jl")
+include("HomologyComputations/PersistenceIntervals.jl")
+include("HomologyComputations/PHATCompatibility.jl")
+include("HomologyComputations/Test_PersistenceComputations.jl")
 
-map(include,
-    ["core.jl", # definition for the type of CodeWord and the related methods for this type
-     "utilities/auxiliaryoperations.jl",
-
-     # Combinatorial codes
-     "CombinatorialCodes/CombinatorialCodes.jl",
-     "CombinatorialCodes/CodeOperations.jl",
-     "CombinatorialCodes/PseudoMonomials.jl",
-     "CombinatorialCodes/morphisms.jl",
-     "CombinatorialCodes/examples_of_codes.jl",
-     # Simplicial complexes
-     "SimplicialComplexes/SimplicialComplex.jl",
-     "SimplicialComplexes/ExampleSimplicialComplexes.jl", # Some examples of simplicial complexes
-     # "utilities/cham.jl", # moved to CodeOperations.jl
-     # "SimplicialComplexes/Alexander_dual_function.jl", # moved to SimplicialComplexOperations.jl
-     # "SimplicialComplexes/DeleteRedundantFacets!.jl", # moved to SimplicialComplexOperations.jl
-     "SimplicialComplexes/FiltrationOfSimplicialComplexes.jl",
-     "SimplicialComplexes/SimplicialComplexOperations.jl",
-
-     # "utilities/function_AIMC_minus_C_and_link_AIMC_minus_C.jl",
-
-     "plotting/PlottingFunctions.jl",
-
-     # Directed Complexes
-     "DirectedComplexes/DirectedComplex.jl",
-     "DirectedComplexes/FiltrationOfDirectedComplexes.jl",
-     "DirectedComplexes/Posets.jl",
-     "DirectedComplexes/EulerCharacteristic.jl",
-
-     "utilities/subset_of_a_sequence.jl",
-     "utilities/IntersectionsOfSequences.jl",
-
-     # Filtrations Of Z2 Complexes
-    "HomologyComputations/FiltrationOfZ2Complexes.jl",
-     "HomologyComputations/OATLibrary.jl",
-     "HomologyComputations/PersistenceIntervals.jl",
-     "HomologyComputations/PHATCompatibility.jl",
-
-    # Functions testing the homology computations:
-    "HomologyComputations/Test_PersistenceComputations.jl",
-
-    # Laplacians:
-     "Laplacians/CombinatorialLaplacians.jl",
-
-     # utility files
-     "utilities/mixed_type_operations.jl",
-
-     # deprecated files; contents should be moved to relevant locations
-     "utilities/function_in.jl",
-     "deprecations.jl"
-     ])
+include("Laplacians/CombinatorialLaplacians.jl")
+include("utilities/mixed_type_operations.jl")
+include("utilities/function_in.jl")
+include("deprecations.jl")
 
 export PATHOF_Simplicial
 
@@ -144,14 +107,15 @@ Bicomplex, polar_complex
 
 ###### Not yet organized
 export BettiNumbers, BettiNumbers_naive_method
-export FiltrationOfSimplicialComplexes, birth, dim, Skeleton, Skeleton_OLD, PersistenceIntervals, Intervals2Bettis, DowkerComplex, DowkerPersistentintervals, Sample
-export MaximalDimension, MaximalHomologicalDimension
+export FiltrationOfSimplicialComplexes, birth, dim, Skeleton, PersistenceIntervals, Intervals2Bettis, DowkerComplex, DowkerPersistentintervals, Sample
+export MaximalHomologicalDimension
 export PlotBettiCurves
 # definitions related to directed complexes
 export DirectedCodeword, issubsequence, subset_of_a_sequence, IntersectionsOfSequences, DirectedComplex, Matrix2Permutations, EmptyDirectedCodeword
 export GradedPoset, BoundaryOperator, EulerCharacteristic
 export phat_compute_betti_numbers, PHAT_BettiNumbers
 export PHATarray, compute_PersistenceIntervals_Of_PHAT_array,  FiltrationOfDirectedComplexes, FiltrationOfZ2Complexes, FiltrationOfRandomSequences
+export FiltrationOfChainComplexes
 export SkeletonOfFiltration
 export Laplacians
 

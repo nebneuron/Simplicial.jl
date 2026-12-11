@@ -1,21 +1,23 @@
-# [Directed Complexes](@id lib-directed-complexes)
+# [Directed complexes](@id lib-directed-complexes)
 
-## Public methods
+See the [directed complex guide](@ref man-directed-complexes) for examples
+and the [homology reference](@ref lib-homology) for persistence.
+
+## Ordered faces and filtrations
 
 ```@autodocs
 Modules = [Simplicial]
 Order = [:constant, :type, :function]
 Private = false
-Pages = ["DirectedComplex.jl", "Posets.jl", "EulerCharacteristic.jl"]
+Pages = ["DirectedComplex.jl", "FiltrationOfDirectedComplexes.jl",
+         "subset_of_a_sequence.jl", "IntersectionsOfSequences.jl"]
 ```
 
-## Private methods
-
-To use these functions, you'll have to call `Simplicial.function_name()`
+## Boundary operators and Laplacians
 
 ```@autodocs
 Modules = [Simplicial]
 Order = [:constant, :type, :function]
-Private = true
-Pages = ["FiltrationOfSimplicialComplexes.jl", "DeleteRedundantFacets!.jl"]
+Private = false
+Pages = ["Posets.jl", "EulerCharacteristic.jl", "CombinatorialLaplacians.jl"]
 ```
