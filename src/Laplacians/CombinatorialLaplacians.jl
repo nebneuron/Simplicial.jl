@@ -1,18 +1,14 @@
 
 
 """
-This function computes the combinatorial Laplacians in dimensions k=0,..,maxdim
-for any graded poset P.
+    Laplacians(P::GradedPoset)
+    Laplacians(K::SimplicialComplex)
+    Laplacians(D::DirectedComplex, maximaldimension=Inf)
 
-Possible Usage:
-
-Laps=Laplacians(Δ); # where Δ is a simplicial complex
-Laps=Laplacians(P); # where P is a graded poset
-Laps=Laplacians(D); # where D is a directed complex 
-
-Here Laps[d+1] is the laplacian acting on the d-dimensional chains, starting with dimension d=0.
-Note that the returned matrices  Laps[d+1]  are sparse and integer-valued. 
-The combinatorial Laplaciansare computed for *non-reduced" (co-) homology operators
+Return sparse integer matrices with entry `d+1` acting on degree-`d` chains.
+Each matrix is the sum of the up and down Laplacians formed from the signed
+boundary operators. Degree zero uses the ordinary graph Laplacian. The
+complex or truncated directed complex must have dimension at least one.
 """
 function Laplacians(P::GradedPoset)::Array{SparseMatrixCSC{Int64,Int64},1}
 if  P.dim<=0; error("This function can only handle complexes of dimension d>=1");end

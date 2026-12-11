@@ -1,28 +1,28 @@
-# [Combinatorial Codes](@id lib-combinatorial-codes)
+# [Combinatorial codes](@id lib-combinatorial-codes)
 
-## Public methods
+See the [combinatorial code guide](@ref man-combinatorial-codes) for
+construction and iteration examples.
+
+## Codes and operations
 
 ```@autodocs
 Modules = [Simplicial]
 Order = [:constant, :type, :function]
 Public = true
 Private = false
-Pages = ["CombinatorialCodes.jl", "CodeOperations.jl", "PseudoMonomials.jl", "core.jl"]
+Pages = ["CombinatorialCodes.jl", "examples_of_codes.jl", "CodeOperations.jl"]
 ```
 
-## Private methods
-
-To use these functions, you'll have to call `Simplicial.function_name()`
+## Neural ideals
 
 ```@autodocs
 Modules = [Simplicial]
 Order = [:constant, :type, :function]
-Public = false
-Private = true
-Pages = ["CombinatorialCodes.jl", "CodeOperations.jl", "PseudoMonomials.jl", "core.jl"]
+Private = false
+Pages = ["PseudoMonomials.jl"]
 ```
 
-## [Morphisms](@id lib-morphisms-codes)
+## [Morphisms of codes](@id lib-morphisms-codes)
 
 ```@autodocs
 Modules = [Simplicial]

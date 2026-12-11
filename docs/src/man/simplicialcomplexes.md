@@ -1,40 +1,66 @@
-# Abstract Simplicial Complexes
-
-This package provides types for [Simplicial Complexes](@ref man-simplicial-complexes) and [Filtered Simplicial Complexes](@ref man-filtered-simplicial-complexes).
+# Simplicial complexes and filtrations
 
 ## [Simplicial Complexes](@id man-simplicial-complexes)
 
-**Definition:** A *simplicial complex* ``(V,\Delta)`` is a finite set ``V``, called the *vertex set*, together with a collection ``\Delta \subseteq 2^{V}`` which is closed under subsets, i.e. if ``\sigma \subseteq \tau \subseteq V`` are sets, and ``\tau \in \Delta``, then ``\sigma \in \Delta``. Typically ``(V,D)`` is simply denoted ``\Delta`` as the vertex set is often understood. Note this definition allows "false vertices", i.e. vertices ``v \in V`` such that ``\{v\}\not\in \Delta``.
+A *simplicial complex* on a finite vertex set ``V`` is a collection
+``\Delta \subseteq 2^V`` closed under taking subsets. If ``\tau\in\Delta`` and
+``\sigma\subseteq\tau``, then ``\sigma\in\Delta``. The maximal faces are its
+*facets*. The ambient vertex set can include unused labels ``v`` for which
+``\{v\}\notin\Delta``.
 
-Simplicial complexes are represented in `Simplicial` with the [`SimplicialComplex`](@ref) type.
+Pass the facets to [`SimplicialComplex`](@ref). The constructor also accepts
+redundant faces and keeps only the maximal ones. Use `facets(K)` to access the
+facets and `fvector(K)` to count faces starting with the empty face.
 
-```julia-repl
-julia> K = SimplicialComplex([[1,2,3],[2,4],[3,4]]);
+```jldoctest
+julia> using Simplicial
 
-julia> show(K)
-A 2-dimensional simplicial complex on 4 vertices 1 2 3 4
-This complex has 3 facets:
-Array{Int16,1}[Int16[2, 4], Int16[3, 4], Int16[1, 2, 3]]
+julia> K = SimplicialComplex([[1, 2, 3], [2, 4], [3, 4]]);
+
+julia> dim(K)
+2
+
+julia> length(facets(K))
+3
+
+julia> Tuple(fvector(K))
+(1, 4, 5, 1)
+
+julia> Tuple(BettiNumbers(TwoTorus()))
+(1, 2, 1)
 ```
 
-### Example Simplicial Complexes
-
-Several example simplicial complexes can be constructed by calling the appropriate function, for example
-
-```julia-repl
-julia> K = TwoTorus()
-Simplicial.SimplicialComplex{Int8}
-2-dimensional simplicial complex on 7 vertices with 14 facets
-    V = {1, 2, 3, 4, 5, 6, 7}
-max K = {1 2 4, 1 3 4, 2 3 5, 2 4 5, 1 3 6, 2 3 6, 1 5 6, 4 5 6, 1 2 7, 3 4 7, 1 5 7, 3 5 7, 2 6 7, 4 6 7}
-```
-
-See the [simplicial complex API](@ref lib-simplicial-complexes) for the complete list of examples.
+See the [simplicial complex API](@ref lib-simplicial-complexes) for operations
+on complexes and more example constructions.
 
 ## [Filtered Simplicial Complexes](@id man-filtered-simplicial-complexes)
 
-A *filtered simplicial complex* ``(\Delta,f)`` is a simplicial complex ``\Delta`` together with a *filtration function* ``f : \Delta \to R`` which is monotone, i.e. if ``\sigma \subseteq \tau \in \Delta``, then ``f(\sigma) \le f(\tau)``. Equivalently, a filtered simplicial complex is a sequence
-```math
-\Delta_0 \subseteq \Delta_1 \subseteq \cdots \subseteq \Delta_t
+A *filtration* is a nested sequence of simplicial complexes. Its birth
+function assigns each face the first step at which it belongs to the
+sequence. This function satisfies ``f(\sigma) \le f(\tau)`` for
+``\sigma \subseteq \tau``.
+
+Construct an ordinary filtration with `FiltrationOfSimplicialComplexes`
+using generating faces and positive integer birth steps. Each face enters
+at the earliest birth step of any generator containing it. Use `Sample(F, t)`
+to obtain the complex at step `t`. The following example adds a triangular
+boundary at step 1 and fills it at step 3.
+
+```jldoctest
+julia> using Simplicial
+
+julia> generators = Set.([[1, 2], [1, 3], [2, 3], [1, 2, 3]]);
+
+julia> F = FiltrationOfSimplicialComplexes(generators, [1, 1, 1, 3]);
+
+julia> Tuple(BettiNumbers(Sample(F, 2)))
+(1, 1)
+
+julia> Tuple(PersistenceIntervals(F)[2][1, :])
+(1.0, 3.0)
 ```
-of simplicial complexes.
+
+See the [filtration API](@ref lib-filtered-simplicial-complexes) for other
+filtration operations and the [coefficient field guide](@ref homology-fields)
+for choosing the field for [`BettiNumbers`](@ref) and
+[`PersistenceIntervals`](@ref).

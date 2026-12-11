@@ -1,7 +1,7 @@
 """
     abstract type AbstractCombinatorialCode{T<:Integer}
 
-The abstract parent class for concrete implements of *combinatorial codes*.
+Abstract supertype of combinatorial codes with integer vertex labels of type `T`.
 """
 abstract type AbstractCombinatorialCode{T} <: AbstractFiniteSetCollection{T} end
 
@@ -37,25 +37,23 @@ end
 """
     CombinatorialCode{T<:Integer}
 
-A collection of subsets of ``[n] = {1,...,n}``. Codewords are stored as
-`Set{T}` objects in an array.
+A collection of subsets of an ambient set of integer vertex labels.
+Codewords are stored as `Set{T}` objects.
 
 # Constructors
 
-    CombinatorialCode(itr, [vertices=union(itr...)])
+    CombinatorialCode(words[, vertices])
 
-Collects the unique elements of iterable collection `itr` as codewords. Optional argument
-`vertices` allows creation of trivial neurons, i.e. neurons which never fire. The vertices
-are of type `eltype(vertices)`; if `vertices` is empty, the type `TheIntegerType` will be
-used. Words are stored in graded reverse lexicographic order by their binary vector
-representation  (see [`lessequal_GrRevLex`](@ref)).
+Collect unique codewords. The default vertex set is the union of the words.
+Supply `vertices` explicitly to include labels absent from every word. All
+word labels must belong to that set. The label types are promoted to a
+common integer type, with `TheIntegerType` used for an empty vertex set.
+Iteration follows [graded reverse lexicographic order](@ref lessequal_GrRevLex).
 
     CombinatorialCode(B::AbstractMatrix{Bool}; order="rows")
 
-Interprets rows of matrix `B` as codewords. Keyword argument `order` is either `"rows"` or
-`"cols"` to specify whether rows of `B` or columns of `B` should be interpreted as
-codewords. Matrix positions are numbered using `Int`.
-
+Interpret each row of `B` as a codeword, with columns numbered from one.
+Pass `order="cols"` to interpret the columns as words and number the rows.
 """
 mutable struct CombinatorialCode{T} <: AbstractCombinatorialCode{T}
     words::Vector{Set{T}}   # codewords stored in GrRevLex order
@@ -114,9 +112,9 @@ Returns the vertex set of `C` as a `Set`
 vertices(C::CombinatorialCode) = C.vertices
 
 """
-    in(sigma::itr, C::CombinatorialCode)
+    in(sigma, C::CombinatorialCode)
 
-True if `sigma` is a codeword in `C`
+Return whether `sigma` is a codeword in `C`.
 """
 in(sigma, C::CombinatorialCode) = Set(sigma) in C.words
 
@@ -165,9 +163,10 @@ function _replace_words!(C::CombinatorialCode{T}, updated::CombinatorialCode{T})
 end
 
 """
-    del(C, tau)
+    del(C::CombinatorialCode, tau)
 
-Compute the deletion of `sigma` from `C`. Returns a new `CombinatorialCode` with the same vertex set.
+Delete the labels in `tau` from every codeword, returning a new code on the
+same ambient vertex set.
 
 The deletion is defined by ``del_τ(C) = {σ ∖ τ : σ ∈ C}``
 """
@@ -195,10 +194,10 @@ end
 
 """
     matrix_form(C::CombinatorialCode)
-A `BitMatrix` representation of a code, with rows as codewords.
-Order of returned codewords matches that in `C.words`; assuming no one has been messing
-around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
-Columns correspond to the sorted vertex set, including unused vertices.
+
+Return a `BitMatrix` with a row for each codeword in iteration order and a
+column for each ambient vertex in increasing label order, including unused
+vertices.
 """
 function matrix_form(C::CombinatorialCode)::BitArray{2}
     if  VERSION>= v"0.7.0" || C.Nwords<2
@@ -217,11 +216,8 @@ end
 """
     sparse_matrix_form(C::CombinatorialCode)
 
-A `SparseMatrixCSC` representation of `C` with `Bool` entries; rows as codewords.
-
-Order of returned codewords matches that in `C.words`; assuming no one has been messing
-around with `C`'s fields, these should be sorted using `lessequal_GrRevLex`.
-
+Return the sparse Boolean representation of `C` with the same row and
+column order as [`matrix_form`](@ref).
 """
 function sparse_matrix_form(C::CombinatorialCode)
     V = sort!(collect(vertices(C)))
@@ -238,13 +234,15 @@ end
 """
     transpose(C::CombinatorialCode)
 
-The code obtained by transposing the matrix form of a code.
-
-Usage: `C1 = transpose(C)` or `C1 = C'`
+Construct a code from the rows of the transposed matrix form of `C`.
 """
 transpose(C::CombinatorialCode) = CombinatorialCode(transpose(matrix_form(C)))
 
-# This is a function that detects if the code has the empty set:
+"""
+    HasEmptySet(C::CombinatorialCode)
+
+Return whether the empty set is a codeword of `C`.
+"""
 HasEmptySet(code::CombinatorialCode)=in(emptyset,code)
 
 isvoid(code::CombinatorialCode)=(length(code.words)==0)

@@ -1,3 +1,12 @@
+"""
+    GradedPoset(D::DirectedComplex, maximaldimension=Inf, verbose=false)
+
+Record the cells and signed incidences of a directed complex through
+`maximaldimension`. The first entry of `P.dimensions` represents the empty
+face in degree `-1` for a nonvoid complex. Each incidence index is one-based
+within the cells of the preceding degree. See [`BoundaryOperator`](@ref) to
+obtain a sparse boundary matrix.
+"""
 mutable struct GradedPoset
   dimensions::Array{Int,1} # this is the list of dimensions of the graded poset. This can not be smaller then -1 (corresponding to the empty set)
   dim::Int   # the maximun of dimensions
@@ -12,11 +21,6 @@ end# GradedPoset
 
 
 
-
-"This is the constructor for theGradedPoset type from the  DirectedComplex type.
-The way it works, it starts at the top sequences, and iteratively takes the subsequences
-"
- 
 
 function GradedPoset(D::DirectedComplex, maximaldimension = Inf, verbose=false)
   if maximaldimension == Inf
@@ -119,6 +123,14 @@ end
 
 
 
+"""
+    BoundaryOperator(P::GradedPoset, k)
+
+Return the sparse integer boundary matrix from degree `k` to degree `k-1`.
+Columns correspond to degree-`k` cells and rows to degree-`k-1` cells.
+Deleting the `j`-th vertex contributes the sign `(-1)^(j-1)`.
+In degree zero this is the augmentation to the empty face.
+"""
 function BoundaryOperator(P::GradedPoset,k)::SparseMatrixCSC{Int64,Int64}
 # assert(issubset([k, k-1],P.dimensions)) # assert is discouraged in julia 1.0 and later....
 k_ind = findfirst(==(k), P.dimensions)
@@ -138,19 +150,14 @@ end
 
 
 """
-beta=BettiNumbers_naive_method(D::DirectedComplex,maximaldimension=Inf)
+    BettiNumbers_naive_method(D, maximaldimension=Inf; field=:real)
 
-This function returns the Betti numbers of the homology of a (so far only pure) directed complex
-This is a very crude way to compute directed homology -- this does not use any tricks,
-just the definition and the built-in rank function that may fail to work properly on large enough matrices.
-Use with caution. Works as prescribed on small enough complexes.
-
-Here the length of beta is equal to maximaldimension+1,
-beta[1] is 0-th Betti number  and beta[P.dim+1] is the P.dim-dimensional Betti number
-maximaldimension is an optional parameter to restrict the maximal possible dimension of homology to compute
-
+Compute directed Betti numbers using numerical ranks of dense real boundary
+matrices by default. A prime field order or `field=:rational` selects the exact
+[`BettiNumbers`](@ref) computation over that field.
 """
-function BettiNumbers_naive_method(D::DirectedComplex, maximaldimension=Inf)::Vector{Int}
+function BettiNumbers_naive_method(D::DirectedComplex, maximaldimension=Inf; field=:real)::Vector{Int}
+ field === :real || return BettiNumbers(D, maximaldimension; field)
  D.dim < 0 && return Int[]
 
  if (maximaldimension == Inf) || (maximaldimension == D.dim)

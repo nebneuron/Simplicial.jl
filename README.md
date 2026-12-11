@@ -1,50 +1,81 @@
-# Package Simplicial
+# Simplicial.jl
 
-[Documentation](https://nebneuron.github.io/Simplicial.jl/latest)
+[Stable documentation](https://nebneuron.github.io/Simplicial.jl/stable/) · [Development documentation](https://nebneuron.github.io/Simplicial.jl/dev/)
 
-This package provides data structures and algorithms for combinatorial topology. Currently, it can handle filtered simplicial complexes, directed complexes, and combinatorial codes. The package is written in [Julia](http://julialang.org).  The long-term goal of this project is to be a *"swiss-knife"*  for manipulating (*very* *large*) combinatorial structures, with an eye towards topological data analysis.
-
-This software is free under the terms of the GNU General Public License ([GPLv3](http://www.gnu.org/licenses/gpl.html)).
-The work was supported by the ARO award W911NF-15-1-0084 and NIH R01GM117592.
-
-DISCLAIMER: This software is still in development. The documentation is currently very sparse. Use at your own risk! Please let us know if you'd like to contribute.  
-
+Simplicial.jl is a Julia package for working with simplicial complexes,
+directed complexes, and combinatorial codes. It computes Betti numbers and
+persistence intervals over finite prime fields and the rationals with
+[`oat_rust` 0.2.0](https://crates.io/crates/oat_rust/0.2.0), the Rust
+homology engine from the [Open Applied Topology (OAT) developers](https://openappliedtopology.github.io/).
+See the [project credits](docs/src/credits.md) for attribution
+and citation details.
 
 ## Installation
 
-Simplicial requires Julia 1.10 or later. Install the repository version from the Julia REPL with
+Simplicial 0.4 requires Julia 1.10 or later. To install the 0.4 series from
+Julia's General registry once registration is complete, run
 
 ```julia
 import Pkg
-Pkg.add(url="https://github.com/nebneuron/Simplicial.jl")
+Pkg.add(name="Simplicial", version="0.4")
 ```
 
-Prebuilt OAT libraries are supplied for Intel and ARM64 macOS, and for
-Intel and ARM64 Linux using glibc. Julia downloads the matching artifact
-automatically; no Python, Rust compiler, or separate homology executable is
-needed. Other platforms, including Linux musl and Windows, do not yet have
-prebuilt artifacts. The repository version is newer than the version currently
-available from Julia's General registry.
+You can also install the tagged GitHub release directly.
+
+```julia
+import Pkg
+Pkg.add(url="https://github.com/nebneuron/Simplicial.jl", rev="v0.4.0")
+```
+
+Use `rev="master"` for the development version.
+
+Julia downloads and verifies the native OAT library automatically on the
+platforms listed below. These installations use a prebuilt library and require
+only Julia. Follow the [native build instructions](native/README.md) to work
+on the Rust bridge.
+
+| System | Julia architecture |
+| --- | --- |
+| macOS | Intel `x86_64`, Apple Silicon `aarch64` |
+| Linux with glibc | `x86_64`, `aarch64` |
 
 ## Homology and persistence
 
-`BettiNumbers` and `PersistenceIntervals` use the Rust Open Applied Topology (OAT) library over the two-element field. Julia selects the native library through its artifact system. Simplicial filtrations use the earliest birth of each face. Directed filtrations preserve vertex order, so adding the edge `[2,1]` after `[1,2]` creates a one-dimensional cycle. Explicit `FiltrationOfZ2Complexes` inputs must have their cells in filtration order with each boundary preceding its coface.
+`BettiNumbers`, `PersistenceIntervals`, and `DowkerPersistentintervals` use
+`field=2` by default. Pass a prime integer `field=p` up to `2^31 - 1` for
+homology over Fₚ, or use `field=:rational` for exact rational coefficients.
 
 ```julia
 using Simplicial
-F = FiltrationOfDirectedComplexes(DirectedCodeword.([[1,2], [2,1]]), [2,7])
-PersistenceIntervals(F)  # H₀ = [2, ∞), H₁ = [7, ∞)
+
+K = SimplicialComplex([[1, 2], [2, 3], [1, 3]])
+BettiNumbers(K)           # [1, 1] over F₂
+BettiNumbers(K; field=3)  # [1, 1] over F₃
+
+edges = DirectedCodeword.([[1, 2], [2, 1]])
+F = FiltrationOfDirectedComplexes(edges, [2, 7])
+PersistenceIntervals(F; field=:rational)  # H₀ = [2, ∞), H₁ = [7, ∞)
 ```
 
-The interval matrices hold Float64 values. An integer endpoint that cannot be represented exactly raises an error. Each interval is half-open. `Intervals2Bettis` now excludes a class at its death step, when the filling cell has entered the filtration. Degree-zero homology is unreduced. For finite complexes over this field the cohomology and homology dimensions agree. These APIs return ranks and interval endpoints. The signed boundary operators and real combinatorial Laplacians retain their original coefficient conventions.
+Ordinary filtrations give each face its earliest birth. Directed filtrations
+preserve vertex order, so the two edges in the example form a cycle when
+the second edge appears.
 
-The positional `baseFileName` argument remains accepted for existing calls. The native backend operates in memory. The exported PHAT cell-array helpers still accept one-based input IDs. The raw pair helper returns one-based IDs by default, as the bundled May 2018 PHAT library did. Pass `indexbase=0` for the source-built PHAT convention. Native development instructions are in [native/README.md](native/README.md).
+For explicit chains, use `FiltrationOfZ2Complexes` for binary boundaries or
+`FiltrationOfChainComplexes` for signed integer boundary coefficients. The
+[coefficient field guide](docs/src/man/homology.md) gives a signed chain
+example whose intervals depend on the field.
 
-Install `PlotlyBase` in your Julia environment and load it to enable
-`PlotBettiCurves(intervals, graph_density)`. The function returns an interactive Plotly figure of
-the positive-degree Betti numbers. It plots the available degrees through three
-by default. Pass a third argument to select a different maximum degree. This
-example saves the curves of a Dowker filtration as HTML.
+Each interval is half-open. `Intervals2Bettis` excludes classes at their death
+step, and degree-zero homology is unreduced. Interval matrices store endpoints
+as `Float64`. Simplicial raises an error for an integer endpoint that cannot
+be represented exactly.
+
+## Plotting
+
+Install `PlotlyBase` with `Pkg.add("PlotlyBase")` and load it with `Simplicial`
+to enable `PlotBettiCurves`. By default, the plot shows the available positive
+degrees through three. Pass a third argument to choose the maximum degree.
 
 ```julia
 using Simplicial, PlotlyBase
@@ -57,15 +88,32 @@ open("betti-curves.html", "w") do io
 end
 ```
 
-The HTML loads Plotly.js from its CDN when opened.
+The HTML loads Plotly.js from its CDN when opened. In an interactive Julia
+session, use `display(figure)`.
 
-## Updating from 0.3
+## Upgrading to 0.4
 
-- Use `issubsequence(a, b)` for directed containment. An existing strict
-  subsequence check `a < b` becomes `length(a) < length(b) && issubsequence(a, b)`.
-- `show` on ordinary integer sets and interval arrays uses Julia's standard
-  display. The topology types retain their own display methods.
-- A simplicial filtration now retains the integer type of its vertex labels.
+- Load `PlotlyBase` to enable Betti curve plotting.
+- Use `issubsequence(a, b)` for directed containment and
+  `length(a) < length(b) && issubsequence(a, b)` for strict containment.
+- A simplicial filtration retains the integer type of its vertex labels.
+- Ordinary integer sets and interval arrays use Julia's standard display.
+- Persistence runs in memory with OAT. The positional `baseFileName` argument
+  is accepted by the [legacy signatures](docs/src/lib/homology.md). The PHAT
+  array helpers use binary boundaries. The raw pair helper defaults to
+  one-based result indices and also accepts `indexbase=0`.
 
-Build the documentation locally with
-`julia --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate(); include("docs/make.jl")'`.
+## Development
+
+From the repository root, run the package tests and build the documentation
+with
+
+```sh
+julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
+julia --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate(); include("docs/make.jl")'
+```
+
+The documentation build writes HTML to `docs/build`.
+
+Simplicial.jl is distributed under the [GNU General Public License version 3](LICENSE.md).
+The work was supported by ARO award W911NF-15-1-0084 and NIH award R01GM117592.

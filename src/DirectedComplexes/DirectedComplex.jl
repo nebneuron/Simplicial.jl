@@ -1,5 +1,11 @@
-"DirectedCodeword is the type that encodes (ordered) sequences of vertices"
+"""
+    DirectedCodeword
+
+Vector of `Int16` vertex labels in the order of a directed face.
+"""
 const DirectedCodeword = Vector{TheIntegerType}
+
+"Empty directed face as a `DirectedCodeword`. Use a new vector for mutable inputs."
 const EmptyDirectedCodeword=DirectedCodeword();
 
 """
@@ -23,6 +29,20 @@ end
 
 
 
+"""
+    DirectedComplex(faces)
+    DirectedComplex(K::SimplicialComplex)
+    DirectedComplex(A::Union{Matrix{Float64},Matrix{Int}})
+
+Construct a complex whose faces are the subsequences of the given ordered
+faces. Supply a vector of `DirectedCodeword` values or a vector of `Vector{Int}`
+values. A face must use distinct vertex labels. Vertex order distinguishes
+faces such as `[1, 2]` and `[2, 1]`. Use `face in D` to test membership.
+
+Constructing from a simplicial complex orders each facet by increasing vertex
+label. Constructing from a matrix uses the column permutation that sorts each
+row, as returned by [`Matrix2Permutations`](@ref).
+"""
 mutable struct DirectedComplex
     facets::Array{DirectedCodeword,1}  # the maximal faces ordered by the weights (in the increasing order)
     dimensions::Array{Int,1} # the dimensions of the facets (ith dimension corresponds to the ith facet in facets)
@@ -97,10 +117,11 @@ end
 # end
 
 """
-  function  Matrix2Permutations(A::Matrix)::Matrix
-  This utility function takes a matrix A of real numbers and returns the matrix RowOrdering of integers, so that
-  RowOrdering[i,j] = the order of the element A[i,j] in the i-th row of A
-  Usage: RowOrdering=Matrix2Permutations(A);
+    Matrix2Permutations(A::Matrix)
+
+Return the distinct row orderings of `A` as a matrix of one-based column
+indices. Each row comes from `sortperm` applied to the corresponding input row,
+so tied values are ordered by increasing column index.
 """
 function  Matrix2Permutations(A::Matrix)::Matrix{Int}
     RowOrdering = zeros(Int,size(A));
@@ -110,11 +131,6 @@ end # function  Matrix2Permutations(A)
 
 
 
-"""
-DirectedComplex(A::Union{Matrix{Float64},Matrix{Int}})::DirectedComplex
-This function takes a matrix (of integers or Floats and produces a directed complex )
-
-"""
 function DirectedComplex(A::Union{Matrix{Float64},Matrix{Int}})::DirectedComplex
   RowOrdering=Matrix2Permutations(A);
   return DirectedComplex([DirectedCodeword(RowOrdering[i,:]) for i=1:size(RowOrdering,1)])

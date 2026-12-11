@@ -1,8 +1,7 @@
 """
-    abstract type AbstractSimplicialComplex
+    abstract type AbstractSimplicialComplex{T}
 
-The abstract parent class for all concrete implementations of *abstract
-simplicial complexes* (a regrettable clash of terminology).
+Abstract supertype of simplicial complexes with integer vertex labels of type `T`.
 """
 abstract type AbstractSimplicialComplex{T} <: AbstractFiniteSetCollection{T} end
 
@@ -37,11 +36,10 @@ end
 """
     fvector(K)
 
-Compute the f-vector of the given simplicial complex.
-
-The f-vector of a simplicial complex is the vector ``(f_0, f_1, ..., f_{d+1})``
-where ``f_i`` is the number of faces of cardinality ``i`` (i.e. dimension ``i -
-1``).
+Compute the f-vector of the given simplicial complex. Entry `i+1` counts
+faces with `i` vertices. The first entry counts the empty face, followed by
+vertices, edges, and higher-dimensional faces. The void complex returns an
+empty vector.
 """
 function fvector(K::AbstractSimplicialComplex)
     fv = zeros(Int,dim(K) + 2)
@@ -128,21 +126,23 @@ list of its facets.
 
 # Constructors
 
-    SimplicialComplex(itr, [vertices=union(itr...)])
+    SimplicialComplex(faces[, vertices])
 
-Uses the maximal elements of `itr` as facets. Optional argument `vertices` can specify
-vertex set if some vertices do not appear as faces. The vertices are of type
-`eltype(vertices)`; if `vertices` is empty, the type `TheIntegerType` will be used. Note
-this constructor will sort the elements of `itr` according to [graded reverse lexicographic
-order](https://en.wikipedia.org/wiki/Monomial_order#Graded_reverse_lexicographic_order), see
-[`lessequal_GrRevLex`](@ref)
+Use the maximal input faces as facets. The default ambient vertex set is
+the union of the input faces. Pass `vertices` explicitly to include labels
+absent from the faces. Label types are promoted to a common integer type,
+with `TheIntegerType` used for an empty vertex set. Use `face in K` to test
+membership and [`facets`](@ref) to iterate over the maximal faces.
 
-    SimplicialComplex(B; order="rows")
+    SimplicialComplex(B::AbstractMatrix{Bool}; order="rows")
 
-Interprets rows of binary matrix `B` as codewords. If `order="cols"` first transposes `B`.
-Defaults to using `TheIntegerType` for vertices, but will use larger `Int` type as necessary
-(if `B` is *really* big).
+Use the rows of `B` as generating faces, with columns numbered from one.
+Pass `order="cols"` to interpret columns as faces and number the rows.
+Vertex labels use `TheIntegerType` when they fit and `Int` otherwise.
 
+    SimplicialComplex(C::CombinatorialCode)
+
+Generate the complex from the codewords of `C`.
 """
 mutable struct SimplicialComplex{T} <: AbstractSimplicialComplex{T}
     facets::Vector{Set{T}}  # the maximal faces ordered by the weights (in the increasing order)
@@ -206,10 +206,8 @@ vertices(K::SimplicialComplex) = K.vertices
 """
     dim(K)
 
-The dimension of `K`, defined as the maximum size of a face of `K` minus 1.
-
-If `K` is the void complex (i.e. `K` has no faces), returns `-2` for type stability (this
-function always returns an `Int`); mathematically a sensible value would be `-Inf`.
+Return the largest face cardinality minus one. The complex with only the
+empty face has dimension `-1`. The void complex returns `-2`.
 """
 dim(K::SimplicialComplex) = K.dim
 """
@@ -234,15 +232,11 @@ function link(K::SimplicialComplex{T}, sigma) where T
 end
 
 """
-    del(K, tau)
+    del(K::SimplicialComplex, tau)
 
-The deletion of `tau` from `K`. This is the set faces in `K` which are _not_
-cofaces of `tau`. Returned complex has same vertex type and vertex set as `K`.
-
-``del_τ(K) = {σ ∈ K : τ ⊏̸ σ}``
-
-For "deletion" in the sense "faces which do not intersect `tau`", compute the complement of `tau`
-in `K`'s vertex set and use `res` to restrict to that set.
+Remove every face containing `tau`, including `tau` itself, and retain the
+original ambient vertex set. To retain only faces disjoint from `tau`, use
+[`res`](@ref) with the complement of `tau` in the ambient vertex set.
 """
 function del(K::SimplicialComplex{T}, tau) where T
     issubset(tau, vertices(K)) || throw(DomainError("Cannot delete face: tau = {$tau} is not a subset of V(K) = {$(vertices(K))}"))

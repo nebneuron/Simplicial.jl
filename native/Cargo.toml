@@ -1,6 +1,6 @@
 [package]
 name = "simplicial_oat"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 publish = false
 license = "GPL-3.0-only"
@@ -9,4 +9,6 @@ license = "GPL-3.0-only"
 crate-type = ["cdylib"]
 
 [dependencies]
+num = "0.4"
 oat_rust = { path = "vendor/oat_rust" }
+primes = "0.3"
