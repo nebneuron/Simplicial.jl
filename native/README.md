@@ -1,6 +1,8 @@
 # Native persistence library
 
-The bridge factors a general filtered chain complex with the OAT differential U-match algorithm over the Boolean field. Julia supplies sorted cells and compressed boundary columns. Rust constructs the transpose, verifies grading and the chain condition, and returns the birth/death cell pairing. Both sides retain ownership of their allocations. Repeated entries in a boundary cancel modulo two. Arbitrary integer filtration values are valid for explicit chains and directed filtrations.
+The bridge factors a filtered chain complex with the OAT differential U-match algorithm. Julia supplies sorted cells and compressed boundary columns. Rust constructs the transpose, verifies grading and the chain condition in the selected field, and returns the birth/death cell pairing. Both sides retain ownership of their allocations.
+
+The original `simplicial_oat_pairs` entry point uses Boolean coefficients. The additional `simplicial_oat_pairs_field_v1` entry point accepts signed integer coefficients parallel to the boundary indices. A prime modulus up to `2^31 - 1` selects a finite field, and modulus zero selects arbitrary-precision rational arithmetic. Repeated entries are added in the selected field.
 
 The pinned oat_rust 0.2.0 crate corresponds to upstream commit `b4cd29e2bed2b21e19d67d559ba42d5d720e8e8d`. The build script checks the published crate checksum before removing its unconditional PyO3 dependency and two Python-specific imports/derives. Dependency versions and registry checksums are in Cargo.lock. The crate's LICENSE.md, DISCLAIMER.md and ATTRIBUTIONS.md accompany the binary distribution.
 

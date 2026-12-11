@@ -28,17 +28,21 @@ available from Julia's General registry.
 
 ## Homology and persistence
 
-`BettiNumbers` and `PersistenceIntervals` use the Rust Open Applied Topology (OAT) library over the two-element field. Julia selects the native library through its artifact system. Simplicial filtrations use the earliest birth of each face. Directed filtrations preserve vertex order, so adding the edge `[2,1]` after `[1,2]` creates a one-dimensional cycle. Explicit `FiltrationOfZ2Complexes` inputs must have their cells in filtration order with each boundary preceding its coface.
+`BettiNumbers`, `PersistenceIntervals`, and `DowkerPersistentintervals` use the Rust Open Applied Topology (OAT) library. They default to `field=2`. Pass a prime `field=p` up to `2^31 - 1` to compute over Fₚ, or pass `field=:rational` for exact rational coefficients.
 
 ```julia
 using Simplicial
 F = FiltrationOfDirectedComplexes(DirectedCodeword.([[1,2], [2,1]]), [2,7])
 PersistenceIntervals(F)  # H₀ = [2, ∞), H₁ = [7, ∞)
+PersistenceIntervals(F; field=3)
+PersistenceIntervals(F; field=:rational)
 ```
 
-The interval matrices hold Float64 values. An integer endpoint that cannot be represented exactly raises an error. Each interval is half-open. `Intervals2Bettis` now excludes a class at its death step, when the filling cell has entered the filtration. Degree-zero homology is unreduced. For finite complexes over this field the cohomology and homology dimensions agree. These APIs return ranks and interval endpoints. The signed boundary operators and real combinatorial Laplacians retain their original coefficient conventions.
+Simplicial filtrations use the earliest birth of each face. Directed filtrations preserve vertex order, so adding the edge `[2,1]` after `[1,2]` creates a one-dimensional cycle. Explicit chain inputs use `FiltrationOfZ2Complexes` for binary boundaries or `FiltrationOfChainComplexes` for signed integer boundary coefficients. Order cells by birth and place boundary cells before their cofaces. See the [coefficient field guide](docs/src/man/homology.md) for an example where the choice of field changes the answer.
 
-The positional `baseFileName` argument remains accepted for existing calls. The native backend operates in memory. The exported PHAT cell-array helpers still accept one-based input IDs. The raw pair helper returns one-based IDs by default, as the bundled May 2018 PHAT library did. Pass `indexbase=0` for the source-built PHAT convention. Native development instructions are in [native/README.md](native/README.md).
+The interval matrices hold Float64 endpoints. An integer endpoint that cannot be represented exactly raises an error. Each interval is half-open, and `Intervals2Bettis` excludes a class at its death step. Degree-zero homology is unreduced. For a finite complex, homology and cohomology dimensions agree over the same field. The signed boundary operators and real combinatorial Laplacians retain their original coefficient conventions.
+
+The positional `baseFileName` argument remains accepted for existing calls. The native backend operates in memory. The legacy PHAT cell-array format is binary and supports only `field=2`. The raw pair helper returns one-based IDs by default. Pass `indexbase=0` for the source-built PHAT convention. Native development instructions are in [native/README.md](native/README.md).
 
 Install `PlotlyBase` in your Julia environment and load it to enable
 `PlotBettiCurves(intervals, graph_density)`. The function returns an interactive Plotly figure of

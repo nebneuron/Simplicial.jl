@@ -6,8 +6,10 @@ makedocs(
     checkdocs=:none,
     pages=[
         "Home" => "index.md",
-        "Guide" => ["man/combinatorialcodes.md", "man/simplicialcomplexes.md", "man/directedcomplexes.md"],
+        "Guide" => ["man/combinatorialcodes.md", "man/simplicialcomplexes.md", "man/directedcomplexes.md",
+                    "man/homology.md"],
         "API" => ["lib/combinatorialcodes.md", "lib/simplicialcomplexes.md",
-                  "lib/filteredsimplicialcomplexes.md", "lib/directedcomplexes.md", "lib/otherfunctions.md"],
+                  "lib/filteredsimplicialcomplexes.md", "lib/directedcomplexes.md", "lib/homology.md",
+                  "lib/otherfunctions.md"],
     ],
 )

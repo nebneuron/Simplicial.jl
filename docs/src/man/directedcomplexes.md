@@ -14,3 +14,5 @@ Package simplicial provides the following types:
 * ``DirectedComplex``
 * ``FiltrationOfDirectedComplexes``
 
+[`BettiNumbers`](@ref) and [`PersistenceIntervals`](@ref) preserve the given
+orders of vertices and accept the [coefficient field keyword](@ref homology-fields).

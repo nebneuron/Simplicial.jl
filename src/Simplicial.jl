@@ -115,6 +115,7 @@ export DirectedCodeword, issubsequence, subset_of_a_sequence, IntersectionsOfSeq
 export GradedPoset, BoundaryOperator, EulerCharacteristic
 export phat_compute_betti_numbers, PHAT_BettiNumbers
 export PHATarray, compute_PersistenceIntervals_Of_PHAT_array,  FiltrationOfDirectedComplexes, FiltrationOfZ2Complexes, FiltrationOfRandomSequences
+export FiltrationOfChainComplexes
 export SkeletonOfFiltration
 export Laplacians
 

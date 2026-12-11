@@ -138,19 +138,14 @@ end
 
 
 """
-beta=BettiNumbers_naive_method(D::DirectedComplex,maximaldimension=Inf)
+    BettiNumbers_naive_method(D, maximaldimension=Inf; field=:real)
 
-This function returns the Betti numbers of the homology of a (so far only pure) directed complex
-This is a very crude way to compute directed homology -- this does not use any tricks,
-just the definition and the built-in rank function that may fail to work properly on large enough matrices.
-Use with caution. Works as prescribed on small enough complexes.
-
-Here the length of beta is equal to maximaldimension+1,
-beta[1] is 0-th Betti number  and beta[P.dim+1] is the P.dim-dimensional Betti number
-maximaldimension is an optional parameter to restrict the maximal possible dimension of homology to compute
-
+Compute directed Betti numbers using numerical ranks of dense real boundary
+matrices by default. A prime field order or `field=:rational` selects the exact
+[`BettiNumbers`](@ref) computation over that field.
 """
-function BettiNumbers_naive_method(D::DirectedComplex, maximaldimension=Inf)::Vector{Int}
+function BettiNumbers_naive_method(D::DirectedComplex, maximaldimension=Inf; field=:real)::Vector{Int}
+ field === :real || return BettiNumbers(D, maximaldimension; field)
  D.dim < 0 && return Int[]
 
  if (maximaldimension == Inf) || (maximaldimension == D.dim)

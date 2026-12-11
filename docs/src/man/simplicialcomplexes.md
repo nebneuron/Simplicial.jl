@@ -38,3 +38,6 @@ A *filtered simplicial complex* ``(\Delta,f)`` is a simplicial complex ``\Delta`
 \Delta_0 \subseteq \Delta_1 \subseteq \cdots \subseteq \Delta_t
 ```
 of simplicial complexes.
+
+Use [`BettiNumbers`](@ref) for a single complex and [`PersistenceIntervals`](@ref)
+for a filtration. Both accept the [coefficient field keyword](@ref homology-fields).
