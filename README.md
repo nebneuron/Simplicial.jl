@@ -12,20 +12,22 @@ and citation details.
 
 ## Installation
 
-Simplicial 0.4 requires Julia 1.10 or later. Install the registered release
-from Julia's General registry with
+Simplicial 0.4 requires Julia 1.10 or later. To install the 0.4 series from
+Julia's General registry once registration is complete, run
 
 ```julia
 import Pkg
 Pkg.add(name="Simplicial", version="0.4")
 ```
 
-To use the development version from GitHub, run
+You can also install the tagged GitHub release directly.
 
 ```julia
 import Pkg
-Pkg.add(url="https://github.com/nebneuron/Simplicial.jl", rev="master")
+Pkg.add(url="https://github.com/nebneuron/Simplicial.jl", rev="v0.4.0")
 ```
+
+Use `rev="master"` for the development version.
 
 Julia downloads and verifies the native OAT library automatically on the
 platforms listed below. These installations use a prebuilt library and require
