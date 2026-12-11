@@ -27,20 +27,34 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Check out versioned documentation
-        if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/master'
         uses: actions/checkout@v4
         with:
           ref: gh-pages
           path: site
           persist-credentials: false
       - name: Upload site
-        if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/master'
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
+  publish_release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      # Share the site generated on gh-pages via a dispatch. Pages can reuse the
+      # development deployment when a tag and master point to the same SHA.
+      - name: Dispatch publication of the versioned site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run documentation.yml --ref master --repo "$GITHUB_REPOSITORY"
+
   deploy:
-    if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
