@@ -1,8 +1,16 @@
 """
     FiltrationOfSimplicialComplexes(faces, births[, vertices])
+    FiltrationOfSimplicialComplexes(K::AbstractSimplicialComplex)
 
-Store the generating faces of a simplicial filtration with integer birth steps.
-Construct a one-step filtration from a simplicial complex with `FiltrationOfSimplicialComplexes(K)`.
+Store the generating faces as sets and their corresponding integer birth
+steps. Each face enters at the earliest birth of any generator containing
+it. The two-argument constructor sorts the generators by birth and omits
+redundant generators. Supply `vertices` explicitly to store preprocessed
+generators with the given ambient vertex set.
+
+Constructing from a single complex places its faces at step one.
+[`PersistenceIntervals`](@ref) expects positive birth steps for simplicial
+filtrations.
 """
 mutable struct FiltrationOfSimplicialComplexes{T<:Integer}
     faces::Vector{Set{T}}
@@ -50,6 +58,13 @@ end
 ## This function is an enhanced version of FaceBirthpush!
 ## Its input are (1) a Fil of SC, (2) a face to be added, and (3) the birth that the face is being added at.
 ## Its output is the resulting Fil of SC.
+"""
+    push!(F::FiltrationOfSimplicialComplexes{T}, face::Set{T}, birth::Int)
+
+Add a generating face at a step at least as large as the last stored birth,
+and return the filtration. An empty face or a face already contained in a
+stored generator has no effect.
+"""
 function push!(F::FiltrationOfSimplicialComplexes{T}, FaceAdded::Set{T}, birth::Int) where T
     n = length(F.faces)
     FaceBirthpush!(F.faces, F.birth, FaceAdded, birth)
@@ -133,19 +148,16 @@ function FaceBirthpush!(ListOfFaces::Vector{Set{T}}, births::Vector{Int}, AddedF
 end
 
 """
-    DowkerComplex(A,maxdensity=1)
+    DowkerComplex(A, maxdensity=1)
 
-    This returns the Dowker complex of a rectangular matrix A
-    Normal usage of this function should be
+Return `(filtration, graph_density)` for a rectangular matrix. At each
+distinct threshold, each column generates a face consisting of the row
+indices with entries at or below that threshold. Graph density is the
+fraction of matrix entries at or below the threshold.
 
-    FS, GraphDensity=DowkerComplex(A);
-    or
-    FS, GraphDensity=DowkerComplex(A,maxdensity);
-
-    Here FS is of the type FiltrationOfSimplicialComplexes
-    And GraphDensity is an array of real numbers of length =F.depth
-    where each number GraphDensity[i] represents the graph density at the simplicial complex Δ_i in the filtration
-
+Omit steps that leave the complex unchanged and stop when the density
+would exceed `maxdensity`. Use [`DowkerPersistentintervals`](@ref) to
+compute persistence directly from the matrix.
 """
 function DowkerComplex(A,maxdensity=1)
     Nrows, Ncolumns =size(A)
@@ -222,7 +234,8 @@ end
     Skeleton(F, maxdim)
 
 Return the filtered `maxdim`-skeleton, preserving each retained face's first birth.
-A zero-dimensional skeleton contains just vertices and the empty face.
+A zero-dimensional skeleton retains only vertices and their subfaces.
+The accepted range is `0:MaximalHomologicalDimension`.
 """
 function Skeleton(F::FiltrationOfSimplicialComplexes{T}, maxdim::Int) where T
     0 <= maxdim <= MaximalHomologicalDimension ||

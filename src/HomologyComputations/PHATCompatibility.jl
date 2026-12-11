@@ -3,8 +3,10 @@
 """
     PHAT_BettiNumbers(D, skeleton_dimension=D.dim; field=2)
 
-Compute Betti numbers of the requested directed skeleton using OAT.
-The name is retained for compatibility. See [`BettiNumbers`](@ref) for fields.
+Compute Betti numbers of the directed skeleton containing cells through
+`skeleton_dimension` using OAT. See [`BettiNumbers`](@ref) for supported
+coefficient fields and for reporting a subset of the homology degrees of
+the full complex.
 """
 function PHAT_BettiNumbers(D::DirectedComplex, skeleton_dimension=D.dim; field=2)
     modulus = _homology_field(field)
@@ -33,10 +35,12 @@ function _complex_from_phat(n::UInt64, A::Matrix{Int64})
 end
 
 """
-    phat_compute_betti_numbers(n, dimension, A; field=2)
+    phat_compute_betti_numbers(n::UInt64, dimension::UInt64, A::Matrix{Int64}; field=2)
 
-Compute Betti numbers from an array in the legacy binary PHAT format.
-The format fixes the coefficient field to F₂.
+Compute Betti numbers of the `n` cells encoded by a binary [`PHATarray`](@ref).
+The result has `dimension+1` entries, starting in degree zero. Pass a
+`dimension` at least as large as the highest cell dimension. The format
+fixes the coefficient field to F₂.
 """
 function phat_compute_betti_numbers(n::UInt64, dimension::UInt64, A::Matrix{Int64}; field=2)
     _require_binary_field(field)
@@ -51,12 +55,13 @@ function phat_compute_betti_numbers(n::UInt64, dimension::UInt64, A::Matrix{Int6
 end
 
 """
-    compute_PersistenceIntervals_Of_PHAT_array(n, capacity, A; indexbase=1, field=2)
+    compute_PersistenceIntervals_Of_PHAT_array(n::UInt64, capacity::UInt64, A::Matrix{Int64}; indexbase=1, field=2)
 
 Return the finite birth/death cell pairs followed by `-1` and the essential
-birth cells. The default one-based IDs match the bundled May 2018 PHAT
-library. Use `indexbase=0` for the format of the source-built PHAT library.
-The legacy array format fixes the coefficient field to F₂.
+birth cells as a flat vector of `capacity == n+1` integers. Input IDs in
+`A` are always one-based. The output defaults to one-based IDs. Pass
+`indexbase=0` for zero-based output. The legacy array format fixes the
+coefficient field to F₂.
 """
 function compute_PersistenceIntervals_Of_PHAT_array(n::UInt64, capacity::UInt64, A::Matrix{Int64}; indexbase::Int=1, field=2)
     _require_binary_field(field)

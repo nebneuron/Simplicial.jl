@@ -1,6 +1,9 @@
-""" The function function IntersectionsOfSequences(seqs:: Array{DirectedCodeword,1})::Array{DirectedCodeword,1}
-computes the maximal sequences of a directed complex obtained as all the subsequences of a given array seqs of sequences
+"""
+    IntersectionsOfSequences(seqs::Vector{DirectedCodeword})
 
+Return the maximal common subsequences of `seqs`. The inputs are ordered
+faces with distinct vertex labels, and maximality is with respect to
+subsequence inclusion.
 """
 function IntersectionsOfSequences(seqs:: Array{DirectedCodeword,1})::Array{DirectedCodeword,1}
   if isempty(seqs);   println("WARNING: the array seqs passed to IntersectionsOfSequences was empty"); return DirectedCodeword[]; end

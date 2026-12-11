@@ -1,5 +1,8 @@
 """
-E=setdiff(C,D) computes the set-theoretic difference of two codes on the same vertex set
+    setdiff(C::CombinatorialCode, D::CombinatorialCode)
+
+Return the codewords of `C` absent from `D`. Both codes must share the same
+ambient vertex set.
 """
 function setdiff(C::CombinatorialCode, D::CombinatorialCode)::CombinatorialCode
 if C.vertices!=D.vertices error("Both codes need to have the same vertex set") end
@@ -51,7 +54,8 @@ max_intersection_completion(C::AbstractCombinatorialCode) = CombinatorialCode([i
 """
     union_completion(C)
 
-The union-completion of a combinatorial code `C`, which is `C` together with
+Return a code on the same vertices consisting of all unions of one or more
+codewords of `C`.
 """
 union_completion(C::AbstractCombinatorialCode) = CombinatorialCode([union(cs...) for cs in combinations(collect(C)) if !isempty(cs)], vertices(C))
 

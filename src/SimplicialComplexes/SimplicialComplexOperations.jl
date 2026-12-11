@@ -30,14 +30,13 @@ IrrelevantComplex(K::AbstractSimplicialComplex{T}) where T = SimplicialComplex{T
 
 
 """
-    alexader_dual(SC::SimplicialComplex)
+    alexander_dual(K::SimplicialComplex)
 
-Returns the Alexander dual simplicial complex to `SC`.
-
-``dual Δ = {V ∖ c : c ∉ Δ}``
+Return the Alexander dual with respect to the ambient vertex set `V`.
+Its faces are the complements of subsets of `V` absent from `K`.
 
 !!! Implementation note
-    Currently uses a highly inefficient algorithm, unsuitable for larger complexes.
+    The implementation enumerates every subset of the ambient vertex set.
 """
 function alexander_dual(SC::SimplicialComplex)
     ## Collect all simplices of SC

@@ -2,13 +2,20 @@
     PersistenceIntervals(filtration, maxdim=Inf; field=2)
     PersistenceIntervals(simplicial_filtration, maxdim, baseFileName; field=2)
 
-Compute ordinary persistent homology over the prime field with `field`
-elements, or over the rationals with `field=:rational`. The default is F₂.
-Prime field orders up to `2^31 - 1` are supported. Entry `d+1` contains the
-birth and death of each positive-length interval in dimension `d`. An
-infinite death denotes an essential class. Binary chain inputs use F₂.
-Use [`FiltrationOfChainComplexes`](@ref) to provide signed boundaries.
-The legacy filename argument is accepted for simplicial filtrations.
+Compute ordinary persistent homology through degree `maxdim`. The default
+`maxdim=Inf` uses the highest cell dimension. The default `field=2` uses
+the finite field F₂. Set `field` to a prime integer up to `2^31 - 1` to use Fₚ,
+or set `field=:rational` to use exact coefficients in ℚ.
+
+The result is a [`PersistenceIntervalsType`](@ref). Entry `d+1` contains one
+row per positive-length interval in degree `d`, with birth and death in
+columns one and two. A death of `Inf` denotes an essential class. Endpoints
+are stored as `Float64` regardless of coefficient field. Finite birth and
+death steps must be representable exactly in that type.
+
+Use [`FiltrationOfChainComplexes`](@ref) to provide signed integer boundaries.
+[`FiltrationOfZ2Complexes`](@ref) inputs use F₂. The legacy filename argument
+is accepted for simplicial filtrations.
 """
 function PersistenceIntervals end
 
@@ -232,8 +239,11 @@ end
     BettiNumbers(K; field=2)
     BettiNumbers(directed_complex, maxdim=Inf; field=2)
 
-Compute ordinary Betti numbers starting in degree zero. Choose a prime
-field order or `field=:rational` as in [`PersistenceIntervals`](@ref).
+Compute ordinary Betti numbers of a single complex. The entry `d+1` is the
+Betti number in degree `d`. For a directed complex, `maxdim` caps the
+reported degrees. Choose the finite field F₂ (default), a prime integer
+`field=p` up to `2^31 - 1` for Fₚ, or `field=:rational` for exact ℚ.
+See [`PersistenceIntervals`](@ref) for filtered input.
 """
 function BettiNumbers(K::AbstractSimplicialComplex; field=2)::Vector{Int}
     return [size(bars, 1) for bars in PersistenceIntervals(FiltrationOfSimplicialComplexes(K); field)]
@@ -251,9 +261,11 @@ end
 """
     DowkerPersistentintervals(A, maxdensity=1, maxdim=Inf, baseFileName="Temp"; field=2)
 
-Return the persistence intervals of a Dowker filtration and its graph densities.
-`maxdensity` truncates the filtration, and `maxdim` bounds the homology degree.
-The coefficient field follows [`PersistenceIntervals`](@ref).
+Return `(intervals, graph_density)` for the [`DowkerComplex`](@ref) of `A`.
+`maxdensity` truncates the filtration, and `maxdim` bounds the homology
+degree. Each entry in `graph_density` corresponds to one retained filtration
+step. Choose F₂ (default), a prime integer `field=p` up to `2^31 - 1` for Fₚ,
+or `field=:rational` for exact ℚ.
 """
 function DowkerPersistentintervals(A, maxdensity=1, maxdim=Inf, baseFileName::String="Temp"; field=2)
     filtration, density = DowkerComplex(A, maxdensity)
@@ -269,11 +281,12 @@ end
 
 
 """
-    Intervals2Bettis(intervals, nsteps, maxdim=length(intervals)-1)
+    Intervals2Bettis(intervals, nsteps, maxdim=max(0, length(intervals)-1))
 
-Return the Betti numbers in positive degrees at each filtration step. Row
-`d` contains the curve for degree `d`. A bar is alive from birth up to,
-and excluding, its death step.
+Return an integer matrix of Betti numbers in positive degrees at integer
+filtration steps `1:nsteps`. Entry `[d, step]` counts intervals in degree
+`d` with `birth <= step < death`. The coefficient field comes from the
+provided persistence intervals.
 """
 function Intervals2Bettis(intervals::PersistenceIntervalsType, nsteps::Int, maxdim::Int=-2)::Matrix{Int}
     maxdim == -2 && (maxdim = max(0, length(intervals)-1))

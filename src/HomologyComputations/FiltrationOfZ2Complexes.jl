@@ -1,12 +1,16 @@
 
 """
     FiltrationOfZ2Complexes(dimensions, dim, boundaries, birth, depth)
+    FiltrationOfZ2Complexes(F::FiltrationOfDirectedComplexes, maxdim=-1)
 
 Store a filtered chain complex over F₂. Each boundary lists one-based cell
 indices with coefficient one. Repeated indices cancel modulo two. Cells have
 nonnegative dimensions and are ordered by birth, with each boundary cell
 preceding its coface. Use [`FiltrationOfChainComplexes`](@ref) for signed
 boundaries and other coefficient fields.
+
+For a directed filtration, generate the unsigned boundaries through cell
+dimension `maxdim`. The default `-1` includes every cell dimension.
 """
 struct FiltrationOfZ2Complexes
 
@@ -34,17 +38,23 @@ end  # type FiltrationOfZ2Complexes
 
 """
     FiltrationOfChainComplexes(dimensions, boundaries, birth)
-    FiltrationOfChainComplexes(filtration[, maxdim])
+    FiltrationOfChainComplexes(filtration, maxdim=-1)
 
 Store a filtered chain complex with signed integer boundary coefficients.
 Each boundary is a vector of `cell => coefficient` pairs with one-based cell
 indices. Cells have nonnegative dimensions and are ordered by birth, with
-each boundary cell preceding its coface. The boundary must square to zero
-over the field chosen for [`PersistenceIntervals`](@ref).
+each boundary cell preceding its coface and having degree one lower.
+Coefficients for repeated indices are added in the chosen field. The
+boundary must square to zero over that field.
+
+Pass the result to [`PersistenceIntervals`](@ref) with `field=p` for a prime
+field or `field=:rational` for exact ℚ. The input coefficients remain integers
+in both cases. Over Fₚ they are reduced modulo `p`.
 
 For a simplicial or directed filtration, the constructor generates oriented
-boundaries. It uses increasing vertex order for ordinary simplices and the
-given vertex order for directed simplices.
+boundaries through cell dimension `maxdim`. The default `-1` includes every
+cell dimension. The boundaries use increasing vertex order for ordinary
+simplices and the given vertex order for directed simplices.
 """
 struct FiltrationOfChainComplexes
     dimensions::Vector{Int}
@@ -66,8 +76,11 @@ end
 
 
 """
-function SkeletonOfFiltration(Fz::FiltrationOfZ2Complexes, level)::FiltrationOfZ2Complexes;
-Returns the skelton of of the specified level (i.e. only facets whose dimension is at most equal to the level  )
+    SkeletonOfFiltration(F::FiltrationOfZ2Complexes, level)
+
+Return the binary chain filtration restricted to cells of dimension at
+most `level`, preserving their birth steps and renumbering boundary
+indices within the retained cells.
 """
 function SkeletonOfFiltration(Fz::FiltrationOfZ2Complexes, level)::FiltrationOfZ2Complexes;
   level == Fz.dim && return Fz
@@ -82,7 +95,10 @@ end
 """
     PHATarray(Fz::FiltrationOfZ2Complexes)
 
-Encode a binary chain filtration in the legacy one-based PHAT array format.
+Encode a binary chain filtration as a one-row `Matrix{Int64}` in the legacy
+PHAT format. Each cell contributes its one-based ID, its dimension, the
+one-based IDs in its boundary, and the terminator `-1`. The cell order
+encodes the filtration order.
 """
 function PHATarray(Fz::FiltrationOfZ2Complexes)::Array{Int64,2};
     cells = Int64[]
