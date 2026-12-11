@@ -50,7 +50,7 @@ julia> PersistenceIntervals(F; field=:rational)[2]
 ```
 
 [`FiltrationOfZ2Complexes`](@ref) and the legacy PHAT array format represent
-binary chains and support F₂. [`BettiNumbers_naive_method`](@ref) retains
-its default of numerical rank over the reals. An explicit prime field order
-or `field=:rational` selects exact OAT computation instead. Signed boundary
-operators and real combinatorial Laplacians use their existing conventions.
+binary chains and support F₂. [`BettiNumbers_naive_method`](@ref) estimates
+ranks of real boundary matrices by default. An explicit prime field order or
+`field=:rational` selects exact OAT computation. Signed boundary operators
+have integer entries, and combinatorial Laplacians use real coefficients.

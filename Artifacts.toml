@@ -1,34 +1,34 @@
 [[oat_native]]
 arch = "x86_64"
-git-tree-sha1 = "2e1e337bb1a45886cf81f787650bf6edf5c1463d"
+git-tree-sha1 = "5d4a8a54d3470245a01f7d0534cf25ea6ad5fe9f"
 libc = "glibc"
 os = "linux"
 
     [[oat_native.download]]
-    sha256 = "e049bf192ce60ad0f805269ca5dd1c708111d84f3a64d409cbb49e75ba7ccda4"
-    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-63106d1/SimplicialOAT.v0.1.0.x86_64-linux-gnu.tar.gz"
+    sha256 = "15b7f97da9c01628fd9c7ad07f6cde03f46766ff54bb2b9a4045fcdb98587946"
+    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-0.2.0/SimplicialOAT.v0.2.0.x86_64-linux-gnu.tar.gz"
 [[oat_native]]
 arch = "aarch64"
-git-tree-sha1 = "67be0094a34fd2c2eca7eb1cdc38512b3ad16134"
+git-tree-sha1 = "a3e15e24dd192b41cc056fc59321dbf3b24ba869"
 libc = "glibc"
 os = "linux"
 
     [[oat_native.download]]
-    sha256 = "fb4ccdab4ca70546b2342247f1034d303c12ecae47f8ba176ff08dade3c56140"
-    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-63106d1/SimplicialOAT.v0.1.0.aarch64-linux-gnu.tar.gz"
+    sha256 = "5725dc59d684f596a02aad6014256d1c25d5f310b62756ac22c5d58353a21f31"
+    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-0.2.0/SimplicialOAT.v0.2.0.aarch64-linux-gnu.tar.gz"
 [[oat_native]]
 arch = "x86_64"
-git-tree-sha1 = "2cc21aa75ae29a544363f73a0f30d94f94dc5e0b"
+git-tree-sha1 = "0a6bdba1c38c26dca8d12a51f3419d83669595ab"
 os = "macos"
 
     [[oat_native.download]]
-    sha256 = "de96813d676ae65865ffc0e498466d1ef889adbd7e9577b7c06b490ad4dff836"
-    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-63106d1/simplicial_oat-x86_64-macos.tar.gz"
+    sha256 = "6033bffdf6a0e34aa786d728d612e448e84597ab438e3e346804e9897b8bcf8d"
+    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-0.2.0/simplicial_oat-x86_64-macos.tar.gz"
 [[oat_native]]
 arch = "aarch64"
-git-tree-sha1 = "37fd2695fd8725ed45aa221b31feceb49eb5ee51"
+git-tree-sha1 = "a4faf949db4f67dc78b394b34c8be15876ecb502"
 os = "macos"
 
     [[oat_native.download]]
-    sha256 = "93a203a71d34151e308d0a18df5cb58057bb6b272638e9e56e2e5805611c0622"
-    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-63106d1/simplicial_oat-aarch64-macos.tar.gz"
+    sha256 = "12164faed840ec17b15864a0e9c4abe5eceec8bdce91fe73d27a023a361cae60"
+    url = "https://github.com/nebneuron/Simplicial.jl/releases/download/oat-native-0.2.0/simplicial_oat-aarch64-macos.tar.gz"

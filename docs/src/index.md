@@ -10,7 +10,8 @@ The package defines types for [Combinatorial Codes](@ref man-combinatorial-codes
 Pages = [
     "man/combinatorialcodes.md",
     "man/simplicialcomplexes.md",
-    "man/directedcomplexes.md"
+    "man/directedcomplexes.md",
+    "man/homology.md"
 ]
 Depth = 2
 ```
@@ -22,7 +23,8 @@ Pages = [
     "lib/combinatorialcodes.md",
     "lib/simplicialcomplexes.md",
     "lib/filteredsimplicialcomplexes.md",
-    "lib/directedcomplexes.md"
+    "lib/directedcomplexes.md",
+    "lib/homology.md"
 ]
 Depth = 2
 ```
